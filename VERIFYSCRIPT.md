@@ -4,7 +4,7 @@ The JSDoc comments of the functions below `src` contain contracts: `@requires` s
 function needs, and `@ensures` states what it guarantees. VerifyScript proves them for all inputs.
 
 ```sh
-npx verifyscript@0.0.22 check -p verifyscript.tsconfig.json
+pnpm verify
 ```
 
 Expected result: `187 verified, 0 diagnostics`. The check takes several minutes.
