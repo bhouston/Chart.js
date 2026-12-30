@@ -221,6 +221,9 @@ export function _descriptors(
   };
 }
 
+/**
+ * @ensures implies(prefix === '', result === name)
+ */
 const readKey = (prefix: string, name: string) => prefix ? prefix + _capitalize(name) : name;
 const needsSubResolver = (prop: string, value: unknown) => isObject(value) && prop !== 'adapters' &&
   (Object.getPrototypeOf(value) === null || value.constructor === Object);

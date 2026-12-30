@@ -5,6 +5,10 @@ import {_lookupByKey} from './helpers.collection.js';
 import {visibleCount} from './helpers.calc.js';
 import {isNullOrUndef} from './helpers.core.js';
 
+/**
+ * @requires Number.isSafeInteger(pixelSize)
+ * @ensures result.endsWith(fontFamily) && result.startsWith(fontStyle)
+ */
 export function fontString(pixelSize: number, fontStyle: string, fontFamily: string) {
   return fontStyle + ' ' + pixelSize + 'px ' + fontFamily;
 }
@@ -70,18 +74,24 @@ export function debounce<TArgs extends Array<any>>(fn: (...args: TArgs) => void,
 /**
  * Converts 'start' to 'left', 'end' to 'right' and others to 'center'
  * @private
+ * @ensures implies(align === 'start', result === 'left') && implies(align === 'end', result === 'right')
+ * @ensures implies(align !== 'start' && align !== 'end', result === 'center')
  */
 export const _toLeftRightCenter = (align: 'start' | 'end' | 'center') => align === 'start' ? 'left' : align === 'end' ? 'right' : 'center';
 
 /**
  * Returns `start`, `end` or `(start + end) / 2` depending on `align`. Defaults to `center`
  * @private
+ * @requires Math.abs(start) <= 1e9 && Math.abs(end) <= 1e9
+ * @ensures implies(align === 'start', result === start) && implies(align === 'end', result === end)
  */
 export const _alignStartEnd = (align: 'start' | 'end' | 'center', start: number, end: number) => align === 'start' ? start : align === 'end' ? end : (start + end) / 2;
 
 /**
  * Returns `left`, `right` or `(left + right) / 2` depending on `align`. Defaults to `left`
  * @private
+ * @requires Math.abs(left) <= 1e9 && Math.abs(right) <= 1e9
+ * @ensures side: implies(align === (rtl ? 'left' : 'right'), result === right) && implies(align === (rtl ? 'right' : 'left'), result === left)
  */
 export const _textX = (align: 'left' | 'right' | 'center', left: number, right: number, rtl: boolean) => {
   const check = rtl ? 'left' : 'right';

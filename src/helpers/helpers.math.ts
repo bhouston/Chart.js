@@ -19,6 +19,11 @@ export const TWO_THIRDS_PI = PI * 2 / 3;
 export const log10 = Math.log10;
 export const sign = Math.sign;
 
+/**
+ * @requires Number.isFinite(x) && Number.isFinite(y)
+ * @ensures same: implies(x === y && epsilon > 0, result)
+ * @ensures positive: implies(!(epsilon > 0), !result)
+ */
 export function almostEquals(x: number, y: number, epsilon: number) {
   return Math.abs(x - y) < epsilon;
 }
@@ -68,6 +73,10 @@ export function isNumber(n: unknown): n is number {
   return !isNonPrimitive(n) && !isNaN(parseFloat(n as string)) && isFinite(n as number);
 }
 
+/**
+ * @requires Number.isFinite(x)
+ * @ensures exact: implies(epsilon === 0 && result, Number.isInteger(x))
+ */
 export function almostWhole(x: number, epsilon: number) {
   const rounded = Math.round(x);
   return ((rounded - epsilon) <= x) && ((rounded + epsilon) >= x);
@@ -92,10 +101,18 @@ export function _setMinAndMaxByKey(
   }
 }
 
+/**
+ * @ensures implies(degrees === 180, result === Math.PI)
+ * @ensures implies(degrees >= 0, result >= 0) && implies(degrees <= 0, result <= 0)
+ */
 export function toRadians(degrees: number) {
   return degrees * (PI / 180);
 }
 
+/**
+ * @ensures implies(radians === Math.PI, result === 180)
+ * @ensures implies(radians >= 0, result >= 0) && implies(radians <= 0, result <= 0)
+ */
 export function toDegrees(radians: number) {
   return radians * (180 / PI);
 }
@@ -185,6 +202,11 @@ export function _angleBetween(angle: number, start: number, end: number, sameAng
  * @param min
  * @param max
  * @private
+ * @requires !Number.isNaN(value) && !Number.isNaN(min) && !Number.isNaN(max)
+ * @ensures lower: min <= result
+ * @ensures upper: implies(min <= max, result <= max)
+ * @ensures empty: implies(min > max, result === min)
+ * @ensures inside: implies(min <= value && value <= max, result === value)
  */
 export function _limitValue(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -193,6 +215,9 @@ export function _limitValue(value: number, min: number, max: number) {
 /**
  * @param {number} value
  * @private
+ * @requires !Number.isNaN(value)
+ * @ensures -32768 <= result && result <= 32767
+ * @ensures implies(-32768 <= value && value <= 32767, result === value)
  */
 export function _int16Range(value: number) {
   return _limitValue(value, -32768, 32767);
@@ -204,6 +229,10 @@ export function _int16Range(value: number) {
  * @param end
  * @param [epsilon]
  * @private
+ * @requires Number.isFinite(start) && Number.isFinite(end) && epsilon >= 0
+ * @ensures above: implies(epsilon === 0 && value > start && value > end, !result)
+ * @ensures below: implies(epsilon === 0 && value < start && value < end, !result)
+ * @ensures nan: implies(Number.isNaN(value), !result)
  */
 export function _isBetween(value: number, start: number, end: number, epsilon = 1e-6) {
   return value >= Math.min(start, end) - epsilon && value <= Math.max(start, end) + epsilon;

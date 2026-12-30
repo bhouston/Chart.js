@@ -3,6 +3,8 @@ export type ControlledXY = {x: number, y: number, cp1x: number, cp1y: number, cp
 
 /**
  * @private
+ * @ensures startX: implies(t === 0 && Number.isFinite(p2.x - p1.x), result.x === p1.x)
+ * @ensures startY: implies(t === 0 && Number.isFinite(p2.y - p1.y), result.y === p1.y)
  */
 export function _pointInLine(p1: XY, p2: XY, t: number, _mode?: string): Readonly<XY> { // eslint-disable-line @typescript-eslint/no-unused-vars
   return {
@@ -13,6 +15,11 @@ export function _pointInLine(p1: XY, p2: XY, t: number, _mode?: string): Readonl
 
 /**
  * @private
+ * @requires Number.isFinite(p2.x - p1.x) && Number.isFinite(t) && Number.isFinite(p1.y) && Number.isFinite(p2.y)
+ * @ensures step: result.y === p1.y || result.y === p2.y
+ * @ensures middle: implies(mode === 'middle', result.y === (t < 0.5 ? p1.y : p2.y))
+ * @ensures start: implies(t === 0, result.x === p1.x && result.y === p1.y)
+ * @ensures end: implies(t === 1, result.y === p2.y)
  */
 export function _steppedInterpolation(
   p1: XY,
