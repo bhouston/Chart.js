@@ -1,5 +1,6 @@
-import {almostEquals, distanceBetweenPoints, sign} from './helpers.math.js';
+import {almostEquals, distanceBetweenPoints} from './helpers.math.js';
 import {_isPointInArea} from './helpers.canvas.js';
+import {capControlPoint, getValueAxis, monotoneTangent, tensionShare} from './helpers.calc.js';
 import type {ChartArea} from '../types/index.js';
 import type {SplinePoint} from '../types/geometric.js';
 
@@ -7,7 +8,6 @@ const EPSILON = Number.EPSILON || 1e-14;
 
 type OptionalSplinePoint = SplinePoint | false
 const getPoint = (points: SplinePoint[], i: number): OptionalSplinePoint => i < points.length && !points[i].skip && points[i];
-const getValueAxis = (indexAxis: 'x' | 'y') => indexAxis === 'x' ? 'y' : 'x';
 
 export function splineCurve(
   firstPoint: SplinePoint,
@@ -29,15 +29,8 @@ export function splineCurve(
   const d01 = distanceBetweenPoints(current, previous);
   const d12 = distanceBetweenPoints(next, current);
 
-  let s01 = d01 / (d01 + d12);
-  let s12 = d12 / (d01 + d12);
-
-  // If all points are the same, s01 & s02 will be inf
-  s01 = isNaN(s01) ? 0 : s01;
-  s12 = isNaN(s12) ? 0 : s12;
-
-  const fa = t * s01; // scaling factor for triangle Ta
-  const fb = t * s12;
+  const fa = t * tensionShare(d01, d12); // scaling factor for triangle Ta
+  const fb = t * tensionShare(d12, d01);
 
   return {
     previous: {
@@ -145,17 +138,12 @@ export function splineCurveMonotone(points: SplinePoint[], indexAxis: 'x' | 'y' 
     }
     mK[i] = !pointBefore ? deltaK[i]
       : !pointAfter ? deltaK[i - 1]
-        : (sign(deltaK[i - 1]) !== sign(deltaK[i])) ? 0
-          : (deltaK[i - 1] + deltaK[i]) / 2;
+        : monotoneTangent(deltaK[i - 1], deltaK[i]);
   }
 
   monotoneAdjust(points, deltaK, mK);
 
   monotoneCompute(points, mK, indexAxis);
-}
-
-function capControlPoint(pt: number, min: number, max: number) {
-  return Math.max(Math.min(pt, max), min);
 }
 
 function capBezierPoints(points: SplinePoint[], area: ChartArea) {

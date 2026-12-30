@@ -80,7 +80,7 @@ export function finiteOrDefault(value: unknown, defaultValue: number) {
  * @param defaultValue - The value to return if `value` is undefined.
  */
 export function valueOrDefault<T>(value: T | undefined, defaultValue: T) {
-  return typeof value === 'undefined' ? defaultValue : value;
+  return value === undefined ? defaultValue : value;
 }
 
 export const toPercentage = (value: number | string, dimension: number) =>
@@ -166,15 +166,13 @@ export function each<T, TA>(
  * @private
  */
 export function _elementsEqual(a0: ActiveDataPoint[], a1: ActiveDataPoint[]) {
-  let i: number, ilen: number, v0: ActiveDataPoint, v1: ActiveDataPoint;
-
   if (!a0 || !a1 || a0.length !== a1.length) {
     return false;
   }
 
-  for (i = 0, ilen = a0.length; i < ilen; ++i) {
-    v0 = a0[i];
-    v1 = a1[i];
+  for (let i = 0; i < a0.length; ++i) {
+    const v0 = a0[i];
+    const v1 = a1[i];
 
     if (v0.datasetIndex !== v1.datasetIndex || v0.index !== v1.index) {
       return false;
@@ -210,7 +208,7 @@ export function clone<T>(source: T): T {
 }
 
 function isValidKey(key: string) {
-  return ['__proto__', 'prototype', 'constructor'].indexOf(key) === -1;
+  return key !== '__proto__' && key !== 'prototype' && key !== 'constructor';
 }
 
 /**

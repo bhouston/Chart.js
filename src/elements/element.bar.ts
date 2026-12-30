@@ -1,7 +1,8 @@
 import Element from '../core/core.element.js';
-import {isObject, _isBetween, _limitValue} from '../helpers/index.js';
+import {isObject, _isBetween} from '../helpers/index.js';
 import {addRoundedRectPath} from '../helpers/helpers.canvas.js';
 import {toTRBL, toTRBLCorners} from '../helpers/helpers.options.js';
+import {centeredBounds, inflateSide, innerCornerRadius, middle, skipOrLimit, valueBounds} from './element.math.js';
 import type {BarOptions, Point} from '../types/index.js';
 import type {ChartArea, RoundedRect, TRBL, TRBLCorners} from '../types/geometric.js';
 
@@ -24,27 +25,14 @@ type BarRect = RoundedRect & {radius: TRBLCorners};
 function getBarBounds(bar: BarElement, useFinalPosition?: boolean) {
   const {x, y, base, width, height} = bar.getProps(['x', 'y', 'base', 'width', 'height'], useFinalPosition);
 
-  let left: number, right: number, top: number, bottom: number, half: number;
-
   if (bar.horizontal) {
-    half = height / 2;
-    left = Math.min(x, base);
-    right = Math.max(x, base);
-    top = y - half;
-    bottom = y + half;
-  } else {
-    half = width / 2;
-    left = x - half;
-    right = x + half;
-    top = Math.min(y, base);
-    bottom = Math.max(y, base);
+    const {min: left, max: right} = valueBounds(x, base);
+    const {min: top, max: bottom} = centeredBounds(y, height);
+    return {left, top, right, bottom};
   }
-
+  const {min: left, max: right} = centeredBounds(x, width);
+  const {min: top, max: bottom} = valueBounds(y, base);
   return {left, top, right, bottom};
-}
-
-function skipOrLimit(skip: boolean, value: number, min: number, max: number) {
-  return skip ? 0 : _limitValue(value, min, max);
 }
 
 function parseBorderWidth(bar: BarElement, maxW: number, maxH: number) {
@@ -101,10 +89,10 @@ function boundingRects(bar: BarElement): {outer: BarRect, inner: BarRect} {
       w: width - border.l - border.r,
       h: height - border.t - border.b,
       radius: {
-        topLeft: Math.max(0, radius.topLeft - Math.max(border.t, border.l)),
-        topRight: Math.max(0, radius.topRight - Math.max(border.t, border.r)),
-        bottomLeft: Math.max(0, radius.bottomLeft - Math.max(border.b, border.l)),
-        bottomRight: Math.max(0, radius.bottomRight - Math.max(border.b, border.r)),
+        topLeft: innerCornerRadius(radius.topLeft, border.t, border.l),
+        topRight: innerCornerRadius(radius.topRight, border.t, border.r),
+        bottomLeft: innerCornerRadius(radius.bottomLeft, border.b, border.l),
+        bottomRight: innerCornerRadius(radius.bottomRight, border.b, border.r),
       }
     }
   };
@@ -135,17 +123,9 @@ function addNormalRectPath(ctx: CanvasRenderingContext2D, rect: RoundedRect) {
 }
 
 function inflateRect(rect: BarRect, amount: number, refRect: Partial<RoundedRect> = {}): BarRect {
-  const x = rect.x !== refRect.x ? -amount : 0;
-  const y = rect.y !== refRect.y ? -amount : 0;
-  const w = (rect.x + rect.w !== refRect.x + refRect.w ? amount : 0) - x;
-  const h = (rect.y + rect.h !== refRect.y + refRect.h ? amount : 0) - y;
-  return {
-    x: rect.x + x,
-    y: rect.y + y,
-    w: rect.w + w,
-    h: rect.h + h,
-    radius: rect.radius
-  };
+  const {start: x, size: w} = inflateSide(rect.x, rect.w, amount, refRect.x, refRect.w);
+  const {start: y, size: h} = inflateSide(rect.y, rect.h, amount, refRect.y, refRect.h);
+  return {x, y, w, h, radius: rect.radius};
 }
 
 export default class BarElement extends Element<BarProps, BarOptions> {
@@ -249,10 +229,9 @@ export default class BarElement extends Element<BarProps, BarOptions> {
     const bottom = Math.min(bounds.bottom, area.bottom);
     // Inclusive, so that a bar of zero length on the edge of the area is still found.
     // Written so that NaN bounds count as outside.
-    if (!(left <= right && top <= bottom)) {
-      return null;
-    }
-    return {x: (left + right) / 2, y: (top + bottom) / 2};
+    const x = middle(left, right);
+    const y = middle(top, bottom);
+    return x === null || y === null ? null : {x, y};
   }
 
   getRange(axis: 'x' | 'y') {

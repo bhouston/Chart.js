@@ -3,6 +3,7 @@ import {_longestText, addRoundedRectPath, renderText, _isPointInArea} from '../h
 import {HALF_PI, TAU, toDegrees, toRadians, _normalizeAngle, PI} from '../helpers/helpers.math.js';
 import LinearScaleBase from './scale.linearbase.js';
 import Ticks from '../core/core.ticks.js';
+import {determineLimits, drawsGridLine, getTextAlignForAngle, labelMovement, leftForTextAlign, reducedArea, yForAngle} from './scale.math.js';
 import {valueOrDefault, isArray, isFinite, callback as callCallback, isNullOrUndef} from '../helpers/helpers.core.js';
 import {createContext, toFont, toPadding, toTRBLCorners} from '../helpers/helpers.options.js';
 
@@ -21,25 +22,6 @@ function measureLabelSize(ctx, font, label) {
   return {
     w: _longestText(ctx, font.string, label),
     h: label.length * font.lineHeight
-  };
-}
-
-function determineLimits(angle, pos, size, min, max) {
-  if (angle === min || angle === max) {
-    return {
-      start: pos - (size / 2),
-      end: pos + (size / 2)
-    };
-  } else if (angle < min || angle > max) {
-    return {
-      start: pos - size,
-      end: pos
-    };
-  }
-
-  return {
-    start: pos,
-    end: pos + size
   };
 }
 
@@ -121,17 +103,17 @@ function updateLimits(limits, orig, angle, hLimits, vLimits) {
   let x = 0;
   let y = 0;
   if (hLimits.start < orig.l) {
-    x = (orig.l - hLimits.start) / sin;
+    x = labelMovement(orig.l - hLimits.start, sin);
     limits.l = Math.min(limits.l, orig.l - x);
   } else if (hLimits.end > orig.r) {
-    x = (hLimits.end - orig.r) / sin;
+    x = labelMovement(hLimits.end - orig.r, sin);
     limits.r = Math.max(limits.r, orig.r + x);
   }
   if (vLimits.start < orig.t) {
-    y = (orig.t - vLimits.start) / cos;
+    y = labelMovement(orig.t - vLimits.start, cos);
     limits.t = Math.min(limits.t, orig.t - y);
   } else if (vLimits.end > orig.b) {
-    y = (vLimits.end - orig.b) / cos;
+    y = labelMovement(vLimits.end - orig.b, cos);
     limits.b = Math.max(limits.b, orig.b + y);
   }
 }
@@ -198,34 +180,6 @@ function buildPointLabelItems(scale, labelSizes, padding) {
     }
   }
   return items;
-}
-
-function getTextAlignForAngle(angle) {
-  if (angle === 0 || angle === 180) {
-    return 'center';
-  } else if (angle < 180) {
-    return 'left';
-  }
-
-  return 'right';
-}
-
-function leftForTextAlign(x, w, align) {
-  if (align === 'right') {
-    x -= w;
-  } else if (align === 'center') {
-    x -= (w / 2);
-  }
-  return x;
-}
-
-function yForAngle(y, h, angle) {
-  if (angle === 90 || angle === 270) {
-    y -= (h / 2);
-  } else if (angle > 270 || angle < 90) {
-    y -= h;
-  }
-  return y;
 }
 
 function drawPointLabelBox(ctx, opts, item) {
@@ -476,7 +430,7 @@ export default class RadialLinearScale extends LinearScaleBase {
   setCenterPoint(leftMovement, rightMovement, topMovement, bottomMovement) {
     this.xCenter += Math.floor((leftMovement - rightMovement) / 2);
     this.yCenter += Math.floor((topMovement - bottomMovement) / 2);
-    this.drawingArea -= Math.min(this.drawingArea / 2, Math.max(leftMovement, rightMovement, topMovement, bottomMovement));
+    this.drawingArea = reducedArea(this.drawingArea, leftMovement, rightMovement, topMovement, bottomMovement);
   }
 
   getIndexAngle(index) {
@@ -579,7 +533,7 @@ export default class RadialLinearScale extends LinearScaleBase {
 
     if (grid.display) {
       this.ticks.forEach((tick, index) => {
-        if (index !== 0 || (index === 0 && this.min < 0)) {
+        if (drawsGridLine(index, this.min)) {
           offset = this.getDistanceFromCenterForValue(tick.value);
           const context = this.getContext(index);
           const optsAtIndex = grid.setContext(context);

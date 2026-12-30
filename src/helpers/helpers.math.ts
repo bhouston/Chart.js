@@ -1,3 +1,4 @@
+import {niceStep} from './helpers.calc.js';
 import type {Point} from '../types/geometric.js';
 import {isFinite as isFiniteNumber} from './helpers.core.js';
 
@@ -30,8 +31,7 @@ export function niceNum(range: number) {
   range = almostEquals(range, roundedRange, range / 1000) ? roundedRange : range;
   const niceRange = Math.pow(10, Math.floor(log10(range)));
   const fraction = range / niceRange;
-  const niceFraction = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
-  return niceFraction * niceRange;
+  return niceStep(fraction) * niceRange;
 }
 
 /**

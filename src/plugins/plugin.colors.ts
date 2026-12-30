@@ -1,4 +1,5 @@
 import {DoughnutController, PolarAreaController, defaults} from '../index.js';
+import {colorIndex} from './plugin.math.js';
 import type Config from '../core/core.config.js';
 import {getRoutes, overrides} from '../core/core.defaults.js';
 import registry from '../core/core.registry.js';
@@ -34,11 +35,11 @@ const BORDER_COLORS = [
 const BACKGROUND_COLORS = /* #__PURE__ */ BORDER_COLORS.map(color => color.replace('rgb(', 'rgba(').replace(')', ', 0.5)'));
 
 function getBorderColor(i: number) {
-  return BORDER_COLORS[i % BORDER_COLORS.length];
+  return BORDER_COLORS[colorIndex(i, BORDER_COLORS.length)];
 }
 
 function getBackgroundColor(i: number) {
-  return BACKGROUND_COLORS[i % BACKGROUND_COLORS.length];
+  return BACKGROUND_COLORS[colorIndex(i, BACKGROUND_COLORS.length)];
 }
 
 function colorizeDefaultDataset(dataset: ChartDataset, i: number) {

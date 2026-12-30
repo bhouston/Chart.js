@@ -1,7 +1,8 @@
 import adapters from '../core/core.adapters.js';
 import {callback as call, finiteOrDefault, isFinite, isNullOrUndef, mergeIf, valueOrDefault} from '../helpers/helpers.core.js';
-import {toRadians, isNumber, _limitValue} from '../helpers/helpers.math.js';
+import {toRadians, isNumber} from '../helpers/helpers.math.js';
 import Scale from '../core/core.scale.js';
+import {labelCapacity, limitOffsets, padRange, strictRange} from './scale.math.js';
 import {_arrayUnique, _filterBetween, _lookup} from '../helpers/helpers.collection.js';
 
 /**
@@ -202,25 +203,6 @@ function ticksFromTimestamps(scale, values, majorUnit) {
   return setMajorTicks(scale, ticks, map, majorUnit);
 }
 
-/**
- * Positions need a range where max is above min. Pad it if that is not the case,
- * but only move a configured bound if both have the same value.
- * @param {number} min
- * @param {number} max
- * @param {boolean} minDefined
- * @param {boolean} maxDefined
- * @return {{min: number, max: number}}
- */
-function padRange(min, max, minDefined, maxDefined) {
-  if (min === max && minDefined === maxDefined) {
-    return {min: min - 1, max: max + 1};
-  }
-  if (min >= max && minDefined !== maxDefined) {
-    return minDefined ? {min, max: min + 1} : {min: max - 1, max};
-  }
-  return {min, max};
-}
-
 export default class TimeScale extends Scale {
 
   static id = 'time';
@@ -370,8 +352,7 @@ export default class TimeScale extends Scale {
     max = isFinite(max) && !isNaN(max) ? max : +adapter.endOf(Date.now(), unit) + 1;
 
     // Make sure that max is strictly higher than min (required by the timeseries lookup table)
-    this.min = Math.min(min, max - 1);
-    this.max = Math.max(min + 1, max);
+    Object.assign(this, strictRange(min, max));
     this._paddedValue = min === max ? min : undefined;
   }
 
@@ -464,11 +445,7 @@ export default class TimeScale extends Scale {
         end = (last - this.getDecimalForValue(timestamps[timestamps.length - 2])) / 2;
       }
     }
-    const limit = timestamps.length < 3 ? 0.5 : 0.25;
-    start = _limitValue(start, 0, limit);
-    end = _limitValue(end, 0, limit);
-
-    this._offsets = {start, end, factor: 1 / (start + 1 + end)};
+    this._offsets = limitOffsets(start, end, timestamps.length);
   }
 
   /**
@@ -652,8 +629,7 @@ export default class TimeScale extends Scale {
     const size = this._getLabelSize(exampleLabel);
     // subtract 1 - if offset then there's one less label than tick
     // if not offset then one half label padding is added to each end leaving room for one less label
-    const capacity = Math.floor(this.isHorizontal() ? this.width / size.w : this.height / size.h) - 1;
-    return capacity > 0 ? capacity : 1;
+    return this.isHorizontal() ? labelCapacity(this.width, size.w) : labelCapacity(this.height, size.h);
   }
 
   /**

@@ -3,6 +3,9 @@ import {
   _arrayUnique, _lookupByKey, isArray, isNullOrUndef,
   valueOrDefault, resolveObjectKey, sign, defined
 } from '../helpers/index.js';
+import {
+  autoInflateAmount, fitCategoryTraits, fixedCategoryTraits, floatBarEnds, isReversedBar, minSampleSize, parseEdge
+} from './controller.math.js';
 import type {BarOptions, BarParsedData, CartesianScaleOptions, ChartMeta, Scale, UpdateMode} from '../types/index.js';
 import type BarElement from '../elements/element.bar.js';
 import type Chart from '../core/core.controller.js';
@@ -158,7 +161,7 @@ function computeMinSampleSize(meta: BarMeta): number {
     }
     if (defined(prev)) {
       // curr - prev === 0 is ignored
-      min = Math.min(min, Math.abs(curr - prev) || min);
+      min = minSampleSize(min, curr, prev);
     }
     prev = curr;
   };
@@ -185,23 +188,19 @@ function computeMinSampleSize(meta: BarMeta): number {
  */
 function computeFitCategoryTraits(index: number, ruler: BarRuler, options: BarTraitOptions & {barThickness?: number}, stackCount: number) {
   const thickness = options.barThickness;
-  let size: number, ratio: number;
 
   if (isNullOrUndef(thickness)) {
-    size = ruler.min * options.categoryPercentage;
-    ratio = options.barPercentage;
-  } else {
-    // When bar thickness is enforced, category and bar percentages are ignored.
-    // Note(SB): we could add support for relative bar thickness (e.g. barThickness: '50%')
-    // and deprecate barPercentage since this value is ignored when thickness is absolute.
-    size = thickness * stackCount;
-    ratio = 1;
+    return {
+      ...fitCategoryTraits(ruler.pixels[index], ruler.min, options.categoryPercentage, stackCount),
+      ratio: options.barPercentage
+    };
   }
-
+  // When bar thickness is enforced, category and bar percentages are ignored.
+  // Note(SB): we could add support for relative bar thickness (e.g. barThickness: '50%')
+  // and deprecate barPercentage since this value is ignored when thickness is absolute.
   return {
-    chunk: size / stackCount,
-    ratio,
-    start: ruler.pixels[index] - (size / 2)
+    ...fixedCategoryTraits(ruler.pixels[index], thickness, stackCount),
+    ratio: 1
   };
 }
 
@@ -242,15 +241,7 @@ function computeFlexCategoryTraits(index: number, ruler: BarRuler, options: BarT
 function parseFloatBar(entry: unknown[], item: BarParsed, vScale: BarScale, i: number) {
   const startValue = vScale.parse(entry[0], i) as number;
   const endValue = vScale.parse(entry[1], i) as number;
-  const min = Math.min(startValue, endValue);
-  const max = Math.max(startValue, endValue);
-  let barStart = min;
-  let barEnd = max;
-
-  if (Math.abs(min) > Math.abs(max)) {
-    barStart = max;
-    barEnd = min;
-  }
+  const {start: barStart, end: barEnd, min, max} = floatBarEnds(startValue, endValue);
 
   // Store `barEnd` (furthest away from origin) as parsed value,
   // to make stacking straight forward
@@ -309,11 +300,11 @@ function barSign(size: number, vScale: BarScale, actualBase: number) {
 function borderProps(properties: BarProperties) {
   let reverse: boolean, start: string, end: string, top: string, bottom: string;
   if (properties.horizontal) {
-    reverse = properties.base > properties.x;
+    reverse = isReversedBar(true, properties.base, properties.x);
     start = 'left';
     end = 'right';
   } else {
-    reverse = properties.base < properties.y;
+    reverse = isReversedBar(false, properties.base, properties.y);
     start = 'bottom';
     end = 'top';
   }
@@ -359,27 +350,9 @@ function setBorderSkipped(properties: BarProperties, options: BarEdgeOptions, st
   properties.borderSkipped = res;
 }
 
-function parseEdge(edge: string, a: string, b: string, reverse: boolean) {
-  if (reverse) {
-    edge = swap(edge, a, b);
-    edge = startEnd(edge, b, a);
-  } else {
-    edge = startEnd(edge, a, b);
-  }
-  return edge;
-}
-
-function swap(orig: string, v1: string, v2: string) {
-  return orig === v1 ? v2 : orig === v2 ? v1 : orig;
-}
-
-function startEnd(v: string, start: string, end: string) {
-  return v === 'start' ? start : v === 'end' ? end : v;
-}
-
 function setInflateAmount(properties: BarProperties, {inflateAmount}: BarEdgeOptions, ratio: number) {
   properties.inflateAmount = inflateAmount === 'auto'
-    ? ratio === 1 ? 0.33 : 0
+    ? autoInflateAmount(ratio)
     : inflateAmount;
 }
 

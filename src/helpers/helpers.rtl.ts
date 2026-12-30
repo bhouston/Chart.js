@@ -1,3 +1,5 @@
+import {mirrorAlign, mirrorX} from './helpers.calc.js';
+
 type DirectionContext = CanvasRenderingContext2D & { prevTextDirection?: CanvasDirection };
 
 export interface RTLAdapter {
@@ -11,16 +13,13 @@ export interface RTLAdapter {
 const getRightToLeftAdapter = function(rectX: number, width: number): RTLAdapter {
   return {
     x(x) {
-      return rectX + rectX + width - x;
+      return mirrorX(rectX, width, x);
     },
     setWidth(w) {
       width = w;
     },
     textAlign(align) {
-      if (align === 'center') {
-        return align;
-      }
-      return align === 'right' ? 'left' : 'right';
+      return mirrorAlign(align);
     },
     xPlus(x, value) {
       return x - value;

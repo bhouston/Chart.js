@@ -1,5 +1,6 @@
 import DatasetController from '../core/core.datasetController.js';
 import {toRadians, PI, formatNumber, _parseObjectDataRadialScale} from '../helpers/index.js';
+import {maxRadius} from './controller.math.js';
 import type {AnyObject} from '../types/basic.js';
 import type {ChartMeta, UpdateMode} from '../types/index.js';
 import type ArcElement from '../elements/element.arc.js';
@@ -152,9 +153,7 @@ export default class PolarAreaController extends DatasetController {
     const chart = this.chart;
     const chartArea = chart.chartArea;
     const opts = chart.options;
-    const minSize = Math.min(chartArea.right - chartArea.left, chartArea.bottom - chartArea.top);
-
-    const outerRadius = Math.max(minSize / 2, 0);
+    const outerRadius = maxRadius(chartArea.right - chartArea.left, chartArea.bottom - chartArea.top, 0);
     const innerRadius = Math.max(opts.cutoutPercentage ? (outerRadius / 100) * (opts.cutoutPercentage) : 1, 0);
     const radiusLength = (outerRadius - innerRadius) / chart.getVisibleDatasetCount();
 

@@ -1,5 +1,7 @@
 import Element from '../core/core.element.js';
 import {_bezierInterpolation, _pointInLine, _steppedInterpolation} from '../helpers/helpers.interpolation.js';
+import {segmentLength} from './element.math.js';
+import type {ControlledXY} from '../helpers/helpers.interpolation.js';
 import {_computeSegments, _boundSegments} from '../helpers/helpers.segment.js';
 import {_steppedLineTo, _bezierCurveTo} from '../helpers/helpers.canvas.js';
 import {_updateBezierControlPoints} from '../helpers/helpers.curve.js';
@@ -71,7 +73,7 @@ function pathVars(points: PointElement[], segment: PathSegment, params: PathPara
     count,
     start,
     loop: segment.loop,
-    ilen: end < start && !outside ? count + end - start : end - start
+    ilen: segmentLength(count, start, end, outside)
   };
 }
 
@@ -399,7 +401,7 @@ export default class LineElement<
         continue;
       }
       const t = Math.abs((value - p1[property]) / (p2[property] - p1[property]));
-      const interpolated = _interpolate(p1, p2, t, options.stepped);
+      const interpolated = _interpolate(p1 as unknown as ControlledXY, p2 as unknown as ControlledXY, t, options.stepped as string);
       interpolated[property] = point[property];
       result.push(interpolated);
     }

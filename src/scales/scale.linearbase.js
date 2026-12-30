@@ -1,7 +1,8 @@
 import {finiteOrDefault, isFinite, isNullOrUndef} from '../helpers/helpers.core.js';
-import {almostEquals, almostWhole, niceNum, _decimalPlaces, _setMinAndMaxByKey, sign, toRadians} from '../helpers/helpers.math.js';
+import {almostEquals, almostWhole, niceNum, _decimalPlaces, _setMinAndMaxByKey, toRadians} from '../helpers/helpers.math.js';
 import Scale from '../core/core.scale.js';
 import {formatNumber} from '../helpers/helpers.intl.js';
+import {halfTickSpace, limitedTickCount, stepTickCount, tickRange} from './scale.math.js';
 
 /**
  * Whether (hi - lo) / step is a whole number within floating point precision.
@@ -235,31 +236,8 @@ export default class LinearScaleBase extends Scale {
   handleTickRangeOptions() {
     const {beginAtZero} = this.options;
     const {minDefined, maxDefined} = this.getUserBounds();
-    let {min, max} = this;
+    const {min, max} = tickRange(this.min, this.max, beginAtZero, minDefined, maxDefined);
 
-    const setMin = v => (min = minDefined ? min : v);
-    const setMax = v => (max = maxDefined ? max : v);
-
-    if (beginAtZero) {
-      const minSign = sign(min);
-      const maxSign = sign(max);
-
-      if (minSign < 0 && maxSign < 0) {
-        setMax(0);
-      } else if (minSign > 0 && maxSign > 0) {
-        setMin(0);
-      }
-    }
-
-    if (min === max) {
-      let offset = max === 0 ? 1 : Math.abs(max * 0.05);
-
-      setMax(max + offset);
-
-      if (!beginAtZero) {
-        setMin(min - offset);
-      }
-    }
     this.min = min;
     this.max = max;
   }
@@ -275,7 +253,7 @@ export default class LinearScaleBase extends Scale {
       // which is the same in every layout pass. this.min and this.max are the data
       // bounds in the first pass and the widened tick bounds in the next.
       const {min, max} = this._range || this;
-      maxTicks = Math.ceil(max / stepSize) - Math.floor(min / stepSize) + 1;
+      maxTicks = stepTickCount(min, max, stepSize);
       if (maxTicks > 1000) {
         console.warn(`scales.${this.id}.ticks.stepSize: ${stepSize} would result generating up to ${maxTicks} ticks. Limiting to 1000.`);
         maxTicks = 1000;
@@ -285,11 +263,7 @@ export default class LinearScaleBase extends Scale {
       maxTicksLimit = maxTicksLimit || 11;
     }
 
-    if (maxTicksLimit) {
-      maxTicks = Math.min(maxTicksLimit, maxTicks);
-    }
-
-    return maxTicks;
+    return limitedTickCount(maxTicks, maxTicksLimit);
   }
 
   /**
@@ -356,7 +330,7 @@ export default class LinearScaleBase extends Scale {
     super.configure();
 
     if (this.options.offset && ticks.length) {
-      const offset = (end - start) / Math.max(ticks.length - 1, 1) / 2;
+      const offset = halfTickSpace(start, end, ticks.length);
       start -= offset;
       end += offset;
     }

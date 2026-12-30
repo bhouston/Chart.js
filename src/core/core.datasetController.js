@@ -3,30 +3,25 @@ import Animations, {_animationsNeedContext} from './core.animations.js';
 import defaults from './core.defaults.js';
 import {_hasOwn, isArray, isFinite, isNullOrUndef, isObject, valueOrDefault, resolveObjectKey, defined} from '../helpers/helpers.core.js';
 import {listenArrayEvents, unlistenArrayEvents} from '../helpers/helpers.collection.js';
-import {createContext, sign} from '../helpers/index.js';
+import {createContext} from '../helpers/index.js';
+import {isDirectUpdateMode, isOnSide, isStackedOn, scaleClip} from './core.math.js';
 
 /**
  * @typedef { import('./core.controller.js').default } Chart
  * @typedef { import('./core.scale.js').default } Scale
  */
 
-function scaleClip(scale, allowedOverflow) {
+function scaleClipOf(scale, allowedOverflow) {
   const opts = scale && scale.options || {};
-  const reverse = opts.reverse;
-  const min = opts.min === undefined ? allowedOverflow : 0;
-  const max = opts.max === undefined ? allowedOverflow : 0;
-  return {
-    start: reverse ? max : min,
-    end: reverse ? min : max
-  };
+  return scaleClip(opts.min !== undefined, opts.max !== undefined, opts.reverse, allowedOverflow);
 }
 
 function defaultClip(xScale, yScale, allowedOverflow) {
   if (allowedOverflow === false) {
     return false;
   }
-  const x = scaleClip(xScale, allowedOverflow);
-  const y = scaleClip(yScale, allowedOverflow);
+  const x = scaleClipOf(xScale, allowedOverflow);
+  const y = scaleClipOf(yScale, allowedOverflow);
 
   return {
     top: y.end,
@@ -88,7 +83,7 @@ function applyStack(stack, value, dsIndex, options = {}) {
       break;
     }
     otherValue = stack.values[datasetIndex];
-    if (isFinite(otherValue) && (singleMode || (value === 0 || sign(value) === sign(otherValue)))) {
+    if (isFinite(otherValue) && isStackedOn(value, otherValue, singleMode)) {
       value += otherValue;
     }
   }
@@ -143,7 +138,7 @@ function getLastIndexInStack(stack, metas, positive) {
   for (let i = metas.length - 1; i >= 0; --i) {
     const meta = metas[i];
     const value = stack[meta.index];
-    if ((positive && value > 0) || (!positive && value < 0)) {
+    if (isOnSide(value, positive)) {
       return meta.index;
     }
   }
@@ -245,7 +240,6 @@ function isNotInOrder(cur, prev, iAxis) {
   return cur[iAxis] === null || (prev && cur[iAxis] < prev[iAxis]);
 }
 
-const isDirectUpdateMode = (mode) => mode === 'reset' || mode === 'none';
 const cloneIfNotShared = (cached, shared) => shared ? cached : Object.assign({}, cached);
 const createStack = (canStack, meta, chart) => canStack && !meta.hidden && meta._stacked
   && {keys: getSortedDatasetIndices(chart, true), values: null};

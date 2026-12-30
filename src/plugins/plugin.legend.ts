@@ -18,6 +18,7 @@ import {
 } from '../helpers/index.js';
 import {_alignStartEnd, _textX, _toLeftRightCenter} from '../helpers/helpers.extras.js';
 import {toTRBLCorners} from '../helpers/helpers.options.js';
+import {coverSymbolAndText, legendBoxHeight, legendBoxWidth, legendLimit, needsNewLine, sameLegendItem, textStartOffset} from './plugin.math.js';
 import type {AnyObject} from '../types/basic.js';
 import type {
   Chart,
@@ -110,12 +111,11 @@ interface LegendColumnSize {
 }
 
 const getBoxSize = (labelOpts: LegendLabelOptions, fontSize: number) => {
+  const {usePointStyle, pointStyleWidth} = labelOpts;
   let {boxHeight = fontSize, boxWidth = fontSize} = labelOpts;
 
-  if (labelOpts.usePointStyle) {
-    boxHeight = Math.min(boxHeight, fontSize);
-    boxWidth = labelOpts.pointStyleWidth || Math.min(boxWidth, fontSize);
-  }
+  boxHeight = legendBoxHeight(boxHeight, fontSize, usePointStyle);
+  boxWidth = legendBoxWidth(boxWidth, fontSize, usePointStyle, pointStyleWidth);
 
   return {
     boxWidth,
@@ -124,14 +124,12 @@ const getBoxSize = (labelOpts: LegendLabelOptions, fontSize: number) => {
   };
 };
 
-const itemsEqual = (a: LegendItem | null, b: LegendItem | null) => a !== null && b !== null && a.datasetIndex === b.datasetIndex && a.index === b.index;
+const itemsEqual = (a: LegendItem | null, b: LegendItem | null) => a !== null && b !== null && sameLegendItem(a.datasetIndex, a.index, b.datasetIndex, b.index);
 
 function getAlignedHitBox(x: number, textWidth: number, boxWidth: number, fontSize: number, textAlign: TextAlign, right: number) {
   const textX = _textX(textAlign, x + boxWidth + fontSize / 2, right, false);
-  const textLeft = textX - (textAlign === 'center' ? textWidth / 2 : textAlign === 'right' ? textWidth : 0);
-  const left = Math.min(x, textLeft);
-  // Cover both the symbol and the aligned text in LTR coordinates.
-  return {left, width: Math.max(x + boxWidth, textLeft + textWidth) - left};
+  const textLeft = textX - textStartOffset(textAlign, textWidth);
+  return coverSymbolAndText(x, boxWidth, textLeft, textWidth);
 }
 
 /**
@@ -330,11 +328,11 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
     // limits how far the items wrap; 0 or no value means no limit. On the
     // other axis, it limits the legend's size.
     if (this.isHorizontal()) {
-      const limit = Math.min(this.maxWidth, options.maxWidth || Infinity);
+      const limit = legendLimit(this.maxWidth, options.maxWidth);
       this.width = limit;
       this.height = Math.min(this._fitRows(titleHeight, layout, limit) + 10, options.maxHeight || this.maxHeight);
     } else {
-      const limit = Math.min(this.maxHeight, options.maxHeight || Infinity);
+      const limit = legendLimit(this.maxHeight, options.maxHeight);
       this.height = limit;
       const width = Math.max(this._fitCols(titleHeight, layout, limit), this._computeTitleWidth()) + 10;
       this.width = Math.min(width, options.maxWidth || this.maxWidth);
@@ -370,7 +368,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       const itemWidth = boxWidth + (fontSize / 2) + textWidth;
       const itemHeight = multiLine ? calculateItemHeight(lineItemHeight, legendItem, font.lineHeight) : lineItemHeight;
 
-      if (i > 0 && lineWidths[lineWidths.length - 1] + itemWidth + 2 * padding > maxWidth) {
+      if (needsNewLine(i, lineWidths[lineWidths.length - 1], itemWidth, padding, maxWidth)) {
         lineWidths.push(0);
         top += rowHeight + padding;
         rowHeight = 0;
@@ -415,7 +413,7 @@ export class Legend extends Element<AnyObject, LegendOpts> implements LayoutItem
       const itemHeight = calculateItemHeight(lineItemHeight, legendItem, font.lineHeight);
 
       // If too tall, go to new column
-      if (i > 0 && currentColHeight + itemHeight + 2 * padding > heightLimit) {
+      if (needsNewLine(i, currentColHeight, itemHeight, padding, heightLimit)) {
         totalWidth += currentColWidth + padding;
         columnSizes.push({width: currentColWidth, height: currentColHeight}); // previous column size
         left += currentColWidth + padding;

@@ -1,12 +1,13 @@
 import effects from '../helpers/helpers.easing.js';
 import {resolve} from '../helpers/helpers.options.js';
 import {color as helpersColor} from '../helpers/helpers.color.js';
+import {animationFactor, isAnimating, mixBooleans, mixNumbers, updatedDuration} from './core.math.js';
 import type {AnyObject} from '../types/basic.js';
 
 const transparent = 'transparent';
 const interpolators = {
-  boolean(from: unknown, to: unknown, factor: number) {
-    return factor > 0.5 ? to : from;
+  boolean(from: boolean, to: boolean, factor: number) {
+    return mixBooleans(from, to, factor);
   },
   color(from: string, to: string, factor: number) {
     const c0 = helpersColor(from || transparent);
@@ -16,7 +17,7 @@ const interpolators = {
       : to;
   },
   number(from: number, to: number, factor: number) {
-    return from + (to - from) * factor;
+    return mixNumbers(from, to, factor);
   }
 };
 
@@ -79,7 +80,7 @@ export default class Animation {
       const elapsed = date - this._start;
       const remain = this._duration - elapsed;
       this._start = date;
-      this._duration = Math.floor(Math.max(remain, cfg.duration));
+      this._duration = updatedDuration(remain, cfg.duration);
       this._total += elapsed;
       this._loop = !!cfg.loop;
       this._to = resolve([cfg.to, to, currentValue, cfg.from]);
@@ -104,9 +105,8 @@ export default class Animation {
     const from = this._from;
     const loop = this._loop;
     const to = this._to;
-    let factor: number;
 
-    this._active = from !== to && (loop || (elapsed < duration));
+    this._active = isAnimating(from === to, loop, elapsed, duration);
 
     if (!this._active) {
       this._target[prop] = to;
@@ -119,9 +119,7 @@ export default class Animation {
       return;
     }
 
-    factor = (elapsed / duration) % 2;
-    factor = loop && factor > 1 ? 2 - factor : factor;
-    factor = this._easing(Math.min(1, Math.max(0, factor)));
+    const factor = this._easing(animationFactor((elapsed / duration) % 2, loop));
 
     this._target[prop] = this._fn(from, to, factor);
   }

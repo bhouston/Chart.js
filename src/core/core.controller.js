@@ -11,16 +11,12 @@ import {clearCanvas, clipArea, createContext, unclipArea, _isPointInArea, _isDom
 // @ts-ignore
 import {version} from '../../package.json';
 import {debounce} from '../helpers/helpers.extras.js';
+import {movedIndex, positionIsHorizontal} from './core.math.js';
 
 /**
  * @typedef { import('../types/index.js').ChartEvent } ChartEvent
  * @typedef { import('../types/index.js').Point } Point
  */
-
-const KNOWN_POSITIONS = ['top', 'bottom', 'left', 'right', 'chartArea'];
-function positionIsHorizontal(position, axis) {
-  return position === 'top' || position === 'bottom' || (KNOWN_POSITIONS.indexOf(position) === -1 && axis === 'x');
-}
 
 function compare2Level(l1, l2) {
   return function(a, b) {
@@ -97,8 +93,9 @@ function moveNumericKeys(obj, start, move) {
     if (intKey >= start) {
       const value = obj[key];
       delete obj[key];
-      if (move > 0 || intKey > start) {
-        obj[intKey + move] = value;
+      const newKey = movedIndex(intKey, start, move);
+      if (newKey !== null) {
+        obj[newKey] = value;
       }
     }
   }

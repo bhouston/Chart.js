@@ -1,5 +1,6 @@
 import {defined, each, isObject} from '../helpers/helpers.core.js';
 import {toPadding} from '../helpers/helpers.options.js';
+import {combinedMax, compareWeights, maxBoxWidth, paddingChange, remaining, stackShare} from './core.math.js';
 import type Chart from './core.controller.js';
 import type {ChartArea, LayoutItem, LayoutPosition, TRBL} from '../types/index.js';
 
@@ -67,9 +68,7 @@ function sortByWeight(array: LayoutBox[], reverse?: boolean) {
   return array.sort((a, b) => {
     const v0 = reverse ? b : a;
     const v1 = reverse ? a : b;
-    return v0.weight === v1.weight ?
-      v0.index - v1.index :
-      v0.weight - v1.weight;
+    return compareWeights(v0.weight, v0.index, v1.weight, v1.index);
   });
 }
 
@@ -151,7 +150,7 @@ function buildLayoutBoxes(boxes: LayoutBoxItem[]) {
 }
 
 function getCombinedMax(maxPadding: ChartArea, chartArea: LayoutArea, a: keyof TRBL, b: keyof TRBL) {
-  return Math.max(maxPadding[a], chartArea[a]) + Math.max(maxPadding[b], chartArea[b]);
+  return combinedMax(maxPadding[a], chartArea[a], maxPadding[b], chartArea[b]);
 }
 
 function updateMaxPadding(maxPadding: ChartArea, boxPadding: ChartArea) {
@@ -181,8 +180,8 @@ function updateDims(chartArea: LayoutArea, params: LayoutParams, layout: LayoutB
     updateMaxPadding(maxPadding, box.getPadding());
   }
 
-  const newWidth = Math.max(0, params.outerWidth - getCombinedMax(maxPadding, chartArea, 'left', 'right'));
-  const newHeight = Math.max(0, params.outerHeight - getCombinedMax(maxPadding, chartArea, 'top', 'bottom'));
+  const newWidth = remaining(params.outerWidth, getCombinedMax(maxPadding, chartArea, 'left', 'right'));
+  const newHeight = remaining(params.outerHeight, getCombinedMax(maxPadding, chartArea, 'top', 'bottom'));
   const widthChanged = newWidth !== chartArea.w;
   const heightChanged = newHeight !== chartArea.h;
   chartArea.w = newWidth;
@@ -198,7 +197,7 @@ function handleMaxPadding(chartArea: LayoutArea) {
   const maxPadding = chartArea.maxPadding;
 
   function updatePos(pos: keyof TRBL) {
-    const change = Math.max(maxPadding[pos] - chartArea[pos], 0);
+    const change = paddingChange(maxPadding[pos], chartArea[pos]);
     chartArea[pos] += change;
     return change;
   }
@@ -270,7 +269,7 @@ function placeBoxes(boxes: LayoutBox[], chartArea: LayoutArea, params: LayoutPar
   for (const layout of boxes) {
     const box = layout.box;
     const stack = stacks[layout.stack] || {count: 1, placed: 0, weight: 1};
-    const weight = (layout.stackWeight / stack.weight) || 1;
+    const weight = stackShare(layout.stackWeight, stack.weight);
     if (layout.horizontal) {
       const width = chartArea.w * weight;
       const height = stack.size || box.height;
@@ -378,8 +377,8 @@ export default {
     }
 
     const padding = toPadding(chart.options.layout.padding);
-    const availableWidth = Math.max(width - padding.width, 0);
-    const availableHeight = Math.max(height - padding.height, 0);
+    const availableWidth = remaining(width, padding.width);
+    const availableHeight = remaining(height, padding.height);
     const boxes = buildLayoutBoxes(chart.boxes);
     const verticalBoxes = boxes.vertical;
     const horizontalBoxes = boxes.horizontal;
@@ -428,7 +427,7 @@ export default {
       padding,
       availableWidth,
       availableHeight,
-      vBoxMaxWidth: availableWidth / 2 / visibleVerticalBoxCount,
+      vBoxMaxWidth: maxBoxWidth(availableWidth, visibleVerticalBoxCount),
       hBoxMaxHeight: availableHeight / 2
     });
     const maxPadding = Object.assign({}, padding);

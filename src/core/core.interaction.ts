@@ -2,6 +2,7 @@ import {_lookupByKey, _rlookupByKey} from '../helpers/helpers.collection.js';
 import {getRelativePosition} from '../helpers/helpers.dom.js';
 import {_angleBetween, getAngleFromPoint, TAU} from '../helpers/helpers.math.js';
 import {_isPointInArea, isNullOrUndef, valueOrDefault} from '../helpers/index.js';
+import {rangeIndexes} from './core.math.js';
 import type PrivateChart from './core.controller.js';
 import type Element from './core.element.js';
 import type {
@@ -78,7 +79,7 @@ function binarySearch(metaset: ChartMeta, axis: string, value: number, intersect
       if (range) {
         const start = lookupMethod(data as unknown as LookupTable, axis, value - range);
         const end = lookupMethod(data as unknown as LookupTable, axis, value + range);
-        return {lo: start.lo, hi: end.hi};
+        return rangeIndexes(start.lo, start.hi, end.lo, end.hi);
       }
     }
   }

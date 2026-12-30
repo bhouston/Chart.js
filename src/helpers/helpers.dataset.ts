@@ -1,3 +1,4 @@
+import {clipSide} from './helpers.calc.js';
 import type {Chart, ChartArea, ChartMeta, Scale, TRBL} from '../types/index.js';
 
 function getSizeForArea(scale: Scale, chartArea: ChartArea, field: keyof ChartArea) {
@@ -25,9 +26,9 @@ export function getDatasetClipArea(chart: Chart, meta: ChartMeta): TRBL | false 
   const area = getDatasetArea(meta, chart.chartArea);
 
   return {
-    left: clip.left === false ? 0 : area.left - (clip.left === true ? 0 : clip.left),
-    right: clip.right === false ? chart.width : area.right + (clip.right === true ? 0 : clip.right),
-    top: clip.top === false ? 0 : area.top - (clip.top === true ? 0 : clip.top),
-    bottom: clip.bottom === false ? chart.height : area.bottom + (clip.bottom === true ? 0 : clip.bottom)
+    left: clipSide(clip.left === false, area.left, 0, clip.left === true ? 0 : -clip.left),
+    right: clipSide(clip.right === false, area.right, chart.width, clip.right === true ? 0 : +clip.right),
+    top: clipSide(clip.top === false, area.top, 0, clip.top === true ? 0 : -clip.top),
+    bottom: clipSide(clip.bottom === false, area.bottom, chart.height, clip.bottom === true ? 0 : +clip.bottom)
   };
 }

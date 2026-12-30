@@ -1,6 +1,7 @@
 import type {ChartArea, Scale} from '../types/index.js';
 import type PrivateChart from '../core/core.controller.js';
 import type {Chart, ChartEvent} from '../types.js';
+import {insideMargin, round1} from './helpers.calc.js';
 import {INFINITY} from './helpers.math.js';
 
 /**
@@ -163,8 +164,6 @@ function getContainerSize(canvas: HTMLCanvasElement, width: number, height: numb
   };
 }
 
-const round1 = (v: number) => Math.round(v * 10) / 10;
-
 /**
  * Measures the content height the container has when the canvas is `height` pixels high.
  * A container that takes its height from its content grows with the canvas, one with a
@@ -208,7 +207,7 @@ export function getMaximumSize(
     width -= paddings.width + borders.width;
     height -= paddings.height + borders.height;
   }
-  width = Math.max(0, width - margins.width);
+  width = insideMargin(width, margins.width);
   height = Math.max(0, aspectRatio ? width / aspectRatio : height - margins.height);
   width = round1(Math.min(width, maxWidth, containerSize.maxWidth));
   height = round1(Math.min(height, maxHeight, containerSize.maxHeight));

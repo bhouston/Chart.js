@@ -1,4 +1,5 @@
 import {_factorize} from '../helpers/helpers.math.js';
+import {fittingLabels, tickSpacing} from './core.math.js';
 
 
 /**
@@ -112,9 +113,7 @@ function isDescending(ticks) {
 function determineMaxTicks(scale, ticks) {
   const offset = scale.options.offset;
   const tickLength = scale._tickSize();
-  const maxScale = scale._length / tickLength + (offset ? 0 : 1);
-  const maxChart = scale._maxLength / tickLength;
-  const maxTicks = Math.floor(Math.min(maxScale, maxChart));
+  const maxTicks = fittingLabels(scale._length, scale._maxLength, tickLength, offset);
   const fromValues = countFromValues(scale, ticks, tickLength);
   return Number.isFinite(fromValues) ? Math.min(maxTicks, fromValues) : maxTicks;
 }
@@ -159,7 +158,7 @@ function calculateSpacing(majorIndices, ticks, ticksLimit) {
   // If the major ticks are evenly spaced apart, place the minor ticks
   // so that they divide the major ticks into even chunks
   if (!evenMajorSpacing) {
-    return Math.max(spacing, 1);
+    return tickSpacing(ticks.length, ticksLimit);
   }
 
   for (const factor of _factorize(evenMajorSpacing)) {
@@ -167,7 +166,7 @@ function calculateSpacing(majorIndices, ticks, ticksLimit) {
       return factor;
     }
   }
-  return Math.max(spacing, 1);
+  return tickSpacing(ticks.length, ticksLimit);
 }
 
 /**

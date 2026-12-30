@@ -1,3 +1,4 @@
+import {aspectHeight} from '../helpers/helpers.calc.js';
 import type Chart from '../core/core.controller.js';
 import type Config from '../core/core.config.js';
 
@@ -66,7 +67,7 @@ export default class BasePlatform {
     height = height || element.height;
     return {
       width,
-      height: Math.max(0, aspectRatio ? Math.floor(width / aspectRatio) : height)
+      height: aspectHeight(width, height, aspectRatio)
     };
   }
 
