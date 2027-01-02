@@ -1,6 +1,7 @@
 import defaults from '../core/core.defaults.js';
 import {isArray, isObject, toDimension, valueOrDefault} from './helpers.core.js';
 import {toFontString} from './helpers.canvas.js';
+import {bothSides, keepZero, lineHeightInUnit} from './helpers.calc.js';
 import type {ChartArea, FontSpec, Point} from '../types/index.js';
 import type {TRBL, TRBLCorners} from '../types/geometric.js';
 
@@ -25,19 +26,7 @@ export function toLineHeight(value: number | string, size: number): number {
     return size * 1.2;
   }
 
-  value = +matches[2];
-
-  switch (matches[3]) {
-    case 'px':
-      return value;
-    case '%':
-      value /= 100;
-      break;
-    default:
-      break;
-  }
-
-  return size * value;
+  return lineHeightInUnit(+matches[2], matches[3], size);
 }
 
 const numberOrZero = (v: unknown) => +v || 0;
@@ -98,8 +87,8 @@ export function toTRBLCorners(value: number | TRBLCorners) {
 export function toPadding(value?: number | TRBL): ChartArea {
   const obj = toTRBL(value) as ChartArea;
 
-  obj.width = obj.left + obj.right;
-  obj.height = obj.top + obj.bottom;
+  obj.width = bothSides(obj.left, obj.right);
+  obj.height = bothSides(obj.top, obj.bottom);
 
   return obj;
 }
@@ -186,10 +175,9 @@ export function resolve(inputs: Array<unknown>, context?: object, index?: number
 export function _addGrace(minmax: { min: number; max: number; }, grace: number | string, beginAtZero: boolean) {
   const {min, max} = minmax;
   const change = toDimension(grace, (max - min) / 2);
-  const keepZero = (value: number, add: number) => beginAtZero && value === 0 ? 0 : value + add;
   return {
-    min: keepZero(min, -Math.abs(change)),
-    max: keepZero(max, change)
+    min: keepZero(min, -Math.abs(change), beginAtZero),
+    max: keepZero(max, change, beginAtZero)
   };
 }
 

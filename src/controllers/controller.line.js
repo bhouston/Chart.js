@@ -1,4 +1,5 @@
 import DatasetController from '../core/core.datasetController.js';
+import {isGap, lineOverflow} from './controller.math.js';
 import {isNullOrUndef} from '../helpers/index.js';
 import {isNumber} from '../helpers/helpers.math.js';
 import {_getStartAndCountOfVisiblePoints, _scaleRangesChanged} from '../helpers/helpers.extras.js';
@@ -101,7 +102,7 @@ export default class LineController extends DatasetController {
       const vPixel = properties[vAxis] = reset || nullData ? vScale.getBasePixel() : vScale.getPixelForValue(_stacked ? this.applyStack(vScale, parsed, _stacked) : parsed[vAxis], i);
 
       properties.skip = isNaN(iPixel) || isNaN(vPixel) || nullData;
-      properties.stop = i > 0 && (Math.abs(parsed[iAxis] - prevParsed[iAxis])) > maxGapLength;
+      properties.stop = i > 0 && isGap(parsed[iAxis], prevParsed[iAxis], maxGapLength);
       if (segment) {
         properties.parsed = parsed;
         properties.raw = _dataset.data[i];
@@ -132,7 +133,7 @@ export default class LineController extends DatasetController {
     }
     const firstPoint = data[0].size(this.resolveDataElementOptions(0));
     const lastPoint = data[data.length - 1].size(this.resolveDataElementOptions(data.length - 1));
-    return Math.max(border, firstPoint, lastPoint) / 2;
+    return lineOverflow(border, firstPoint, lastPoint);
   }
 
   draw() {

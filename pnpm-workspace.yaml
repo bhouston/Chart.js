@@ -16,8 +16,13 @@ allowBuilds:
   esbuild: true
   core-js: false
   core-js-pure: false
+  fsevents: false
   highlight.js: false
   vuepress: false
 
 minimumReleaseAgeExclude:
   - chart.js@4.6.2
+  - verifyscript
+  - '@verifyscript/*'
+  - '@clidoc/*'
+  - yargs-file-commands

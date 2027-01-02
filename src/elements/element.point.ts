@@ -1,5 +1,6 @@
 import Element from '../core/core.element.js';
 import {drawPoint, _isPointInArea} from '../helpers/helpers.canvas.js';
+import {isInPointRange, pointSize} from './element.math.js';
 import type {
   CartesianParsedData,
   ChartArea,
@@ -12,7 +13,7 @@ function inRange(el: PointElement, pos: number, axis: 'x' | 'y', useFinalPositio
   const options = el.options;
   const {[axis]: value} = el.getProps([axis], useFinalPosition);
 
-  return (Math.abs(pos - value) < options.radius + options.hitRadius);
+  return isInPointRange(pos, value, options.radius, options.hitRadius);
 }
 
 export type PointProps = Point
@@ -80,10 +81,7 @@ export default class PointElement extends Element<PointProps, PointOptions & Poi
 
   size(options?: Partial<PointOptions & PointHoverOptions>) {
     options = options || this.options || {};
-    let radius = options.radius || 0;
-    radius = Math.max(radius, radius && options.hoverRadius || 0);
-    const borderWidth = radius && options.borderWidth || 0;
-    return (radius + borderWidth) * 2;
+    return pointSize(options.radius || 0, options.hoverRadius, options.borderWidth);
   }
 
   draw(ctx: CanvasRenderingContext2D, area: ChartArea) {

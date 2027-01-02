@@ -1,4 +1,5 @@
 import {_boundSegment, _boundSegments, _normalizeAngle} from '../../helpers/index.js';
+import {isAscending} from '../plugin.math.js';
 
 export function _segments(line, target, property) {
   const segments = line.segments;
@@ -92,7 +93,7 @@ function _isAscending(points, property) {
   for (const point of points) {
     if (!point.skip) {
       const value = point[property];
-      if (!(value >= prev)) {
+      if (!isAscending(value, prev)) {
         return false;
       }
       prev = value;

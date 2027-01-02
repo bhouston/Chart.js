@@ -1,3 +1,4 @@
+import {lookupNumber} from './helpers.calc.js';
 import {_capitalize} from './helpers.core.js';
 
 /**
@@ -22,12 +23,16 @@ export function _lookup(
   value: number,
   cmp?: (value: number) => boolean
 ) {
+  if (!cmp) {
+    return lookupNumber(table as number[], value);
+  }
+
   let hi = table.length - 1;
   let lo = 0;
 
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
-    const below = cmp ? cmp(mid) : (table[mid] as number) < value;
+    const below = cmp(mid);
     if (below) {
       lo = mid;
     } else {

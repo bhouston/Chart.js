@@ -1,6 +1,7 @@
 import {_angleBetween, _angleDiff, _isBetween, _normalizeAngle} from './helpers.math.js';
 import {createContext} from './helpers.options.js';
 import {isPatternOrGradient} from './helpers.color.js';
+import {wrapIndex} from './helpers.calc.js';
 import type {AnyObject} from '../types/basic.js';
 import type LineElementClass from '../elements/element.line.js';
 import type PointElementClass from '../elements/element.point.js';
@@ -47,8 +48,8 @@ function shouldStop({between, compare}: PropertyFns, inside: boolean, endBound: 
 
 function normalizeSegment({start, end, count, loop, style}: StyledSegment & {count: number}): StyledSegment {
   return {
-    start: start % count,
-    end: end % count,
+    start: wrapIndex(start, count),
+    end: wrapIndex(end, count),
     loop: loop && (end - start + 1) % count === 0,
     style
   };
@@ -196,7 +197,7 @@ function findStartAndEnd(points: PointElement[], count: number, loop: boolean, s
   }
 
   // if we looped to count, start needs to be 0
-  start %= count;
+  start = wrapIndex(start, count);
 
   if (loop) {
     // loop will go past count, if start > 0
@@ -208,7 +209,7 @@ function findStartAndEnd(points: PointElement[], count: number, loop: boolean, s
   }
 
   // end could be more than count, normalize
-  end %= count;
+  end = wrapIndex(end, count);
 
   return {start, end};
 }

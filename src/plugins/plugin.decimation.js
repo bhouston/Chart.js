@@ -1,4 +1,5 @@
 import {_limitValue, _lookupByKey, isNullOrUndef} from '../helpers/index.js';
+import {nextAverage, pixelColumn, triangleArea} from './plugin.math.js';
 
 function lttbDecimation(data, start, count, availableWidth, options) {
   /**
@@ -57,10 +58,7 @@ function lttbDecimation(data, start, count, availableWidth, options) {
     maxArea = area = -1;
 
     for (j = rangeOffs; j < avgRangeStart; j++) {
-      area = 0.5 * Math.abs(
-        (pointAx - avgX) * (data[j].y - pointAy) -
-        (pointAx - data[j].x) * (avgY - pointAy)
-      );
+      area = triangleArea(pointAx, pointAy, data[j].x, data[j].y, avgX, avgY);
 
       if (area > maxArea) {
         maxArea = area;
@@ -84,7 +82,7 @@ function lttbDecimation(data, start, count, availableWidth, options) {
 function minMaxDecimation(data, start, count, availableWidth) {
   let avgX = 0;
   let countX = 0;
-  let i, point, x, y, prevX, minIndex, maxIndex, startIndex, minY, maxY;
+  let i, point, y, prevX, minIndex, maxIndex, startIndex, minY, maxY;
   const decimated = [];
   const endIndex = start + count - 1;
 
@@ -94,9 +92,8 @@ function minMaxDecimation(data, start, count, availableWidth) {
 
   for (i = start; i < start + count; ++i) {
     point = data[i];
-    x = (point.x - xMin) / dx * availableWidth;
     y = point.y;
-    const truncX = x | 0;
+    const truncX = pixelColumn((point.x - xMin) / dx, availableWidth);
 
     if (truncX === prevX) {
       // Determine `minY` / `maxY` and `avgX` while we stay within same x-position
@@ -109,7 +106,8 @@ function minMaxDecimation(data, start, count, availableWidth) {
       }
       // For first point in group, countX is `0`, so average will be `x` / 1.
       // Use point.x here because we're computing the average data `x` value
-      avgX = (countX * avgX + point.x) / ++countX;
+      avgX = nextAverage(avgX, countX, point.x);
+      countX++;
     } else {
       // Push up to 4 points, 3 for the last interval and the first point for this interval
       const lastIndex = i - 1;

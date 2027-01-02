@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "allowSyntheticDefaultImports": true,
+    "lib": [
+      "es2022",
+      "DOM"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "target": "es2022",
+    "types": [
+      "offscreencanvas"
+    ]
+  },
+  "files": [
+    "src/controllers/controller.math.ts",
+    "src/core/core.math.ts",
+    "src/elements/element.math.ts",
+    "src/helpers/helpers.calc.ts",
+    "src/helpers/helpers.config.ts",
+    "src/helpers/helpers.core.ts",
+    "src/helpers/helpers.easing.ts",
+    "src/helpers/helpers.extras.ts",
+    "src/helpers/helpers.interpolation.ts",
+    "src/helpers/helpers.math.ts",
+    "src/plugins/plugin.math.ts",
+    "src/scales/scale.math.ts"
+  ]
+}

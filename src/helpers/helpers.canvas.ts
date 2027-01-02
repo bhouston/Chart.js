@@ -1,3 +1,4 @@
+import {isPointIn} from './helpers.calc.js';
 import type {
   Chart,
   Point,
@@ -323,8 +324,7 @@ export function _isPointInArea(
 ) {
   margin = margin || 0.5; // margin - default is to match rounded decimals
 
-  return !area || (point && point.x > area.left - margin && point.x < area.right + margin &&
-		point.y > area.top - margin && point.y < area.bottom + margin);
+  return !area || (point && isPointIn(point.x, point.y, area.left, area.right, area.top, area.bottom, margin));
 }
 
 export function clipArea(ctx: CanvasRenderingContext2D, area: TRBL) {

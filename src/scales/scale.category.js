@@ -1,5 +1,6 @@
 import Scale from '../core/core.scale.js';
-import {isArray, isNullOrUndef, valueOrDefault, _limitValue} from '../helpers/index.js';
+import {isArray, isNullOrUndef, valueOrDefault} from '../helpers/index.js';
+import {categoryRange, closestIndex} from './scale.math.js';
 
 // A multi-line label is an array of lines; equal lines make the same label.
 const sameLabel = (a, b) => a === b ||
@@ -37,7 +38,7 @@ function findOrAddLabel(labels, raw, index) {
   return first !== last ? index : first;
 }
 
-const validIndex = (index, max) => index === null ? null : _limitValue(Math.round(index), 0, max);
+const validIndex = (index, max) => index === null ? null : closestIndex(index, max);
 
 function _getLabelForValue(value) {
   const labels = this.getLabels();
@@ -132,7 +133,7 @@ export default class CategoryScale extends Scale {
     // If we are viewing some subset of labels, slice the original array
     labels = (min === 0 && max === labels.length - 1) ? labels : labels.slice(min, max + 1);
 
-    this._valueRange = Math.max(labels.length - (offset ? 0 : 1), 1);
+    this._valueRange = categoryRange(labels.length, offset);
     this._startValue = this.min - (offset ? 0.5 : 0);
 
     for (let value = min; value <= max; value++) {

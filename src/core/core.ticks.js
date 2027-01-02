@@ -1,6 +1,7 @@
 import {isArray} from '../helpers/helpers.core.js';
 import {formatNumber} from '../helpers/helpers.intl.js';
 import {_decimalPlaces, log10} from '../helpers/helpers.math.js';
+import {decimalsForLog, needsScientific} from './core.math.js';
 
 /**
  * Merges the user's number format over the defaults. When the format sets only one of
@@ -60,8 +61,7 @@ const formatters = {
 
     if (ticks.length > 1) {
       // all ticks are small or there huge numbers; use scientific notation
-      const maxTick = Math.max(Math.abs(ticks[0].value), Math.abs(ticks[ticks.length - 1].value));
-      if (maxTick < 1e-4 || maxTick > 1e+15) {
+      if (needsScientific(ticks[0].value, ticks[ticks.length - 1].value)) {
         notation = 'scientific';
       }
 
@@ -75,7 +75,7 @@ const formatters = {
     // will make the number formatter throw. So instead we check for isNaN and use a fallback value.
     //
     // toFixed has a max of 20 decimal places
-    const numDecimal = isNaN(logDelta) ? 1 : Math.max(Math.min(-1 * Math.floor(logDelta), 20), 0);
+    const numDecimal = decimalsForLog(logDelta);
 
     const options = {notation, minimumFractionDigits: numDecimal, maximumFractionDigits: numDecimal};
 

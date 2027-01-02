@@ -1,4 +1,5 @@
 import {isObject, isFinite, valueOrDefault} from '../../helpers/helpers.core.js';
+import {boundaryPixel, boundaryValue, decodeTargetIndex} from '../plugin.math.js';
 import type Scale from '../../core/core.scale.js';
 import type LineElement from '../../elements/element.line.js';
 import type {FillTarget, ComplexFillTarget} from '../../types/index.js';
@@ -47,22 +48,10 @@ export function _decodeFill(line: LineElement, index: number, count: number) {
   let target = parseFloat(fill);
 
   if (isFinite(target) && Math.floor(target) === target) {
-    return decodeTargetIndex(fill[0], index, target, count);
+    return decodeTargetIndex(fill[0] === '-' || fill[0] === '+', index, target, count);
   }
 
   return ['origin', 'start', 'end', 'stack', 'shape'].indexOf(fill) >= 0 && fill;
-}
-
-function decodeTargetIndex(firstCh, index, target, count) {
-  if (firstCh === '-' || firstCh === '+') {
-    target = index + target;
-  }
-
-  if (target === index || target < 0 || target >= count) {
-    return false;
-  }
-
-  return target;
 }
 
 export function _getTargetPixel(fill: FillTarget | ComplexFillTarget, scale: Scale): number | null {

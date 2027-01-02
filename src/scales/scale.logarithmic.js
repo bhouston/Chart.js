@@ -4,6 +4,7 @@ import {_setMinAndMaxByKey, log10} from '../helpers/helpers.math.js';
 import Scale from '../core/core.scale.js';
 import LinearScaleBase from './scale.linearbase.js';
 import Ticks from '../core/core.ticks.js';
+import {nextSignificand, positiveLimit} from './scale.math.js';
 
 const log10Floor = v => Math.floor(log10(v));
 const changeExponent = (v, m) => Math.pow(10, log10Floor(v) + m);
@@ -54,11 +55,7 @@ function generateTicks(generationOptions, {min, max}) {
   let value = finiteOrDefault(generationOptions.min, Math.round((base + offset + significand * Math.pow(10, exp)) * precision) / precision);
   while (value < max) {
     ticks.push({value, major: isMajor(value), significand});
-    if (significand >= 10) {
-      significand = significand < 15 ? 15 : 20;
-    } else {
-      significand++;
-    }
+    significand = nextSignificand(significand);
     if (significand >= 20) {
       exp++;
       significand = 2;
@@ -112,8 +109,8 @@ export default class LogarithmicScale extends Scale {
   determineDataLimits() {
     const {min, max} = this.getMinMax(true);
 
-    this.min = isFinite(min) ? Math.max(0, min) : null;
-    this.max = isFinite(max) ? Math.max(0, max) : null;
+    this.min = positiveLimit(min);
+    this.max = positiveLimit(max);
 
     // `_userMin` and `_suggestedMin` are `undefined` when the option is 0, and `null` when it is not set.
     const hasZero = !isFinite(this._userMin) && (

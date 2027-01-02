@@ -7,6 +7,10 @@ import {getRtlAdapter, overrideTextDirection, restoreTextDirection} from '../hel
 import {distanceBetweenPoints, _limitValue} from '../helpers/helpers.math.js';
 import {createContext, drawPoint, _isPointInArea} from '../helpers/index.js';
 
+import {
+  alignX, alignY, colorBoxOffset, determineYAlign, doesNotFitWithAlign, getAlignedX, preferredXAlign, sectionHeight, visibleOpacity
+} from './plugin.math.js';
+
 /**
  * @typedef { import('../platform/platform.base.js').Chart } Chart
  * @typedef { import('../types/index.js').ChartEvent } ChartEvent
@@ -201,9 +205,7 @@ function getTooltipSize(tooltip, options) {
   combinedBodyLength += tooltip.beforeBody.length + tooltip.afterBody.length;
 
   if (titleLineCount) {
-    height += titleLineCount * titleFont.lineHeight
-			+ (titleLineCount - 1) * options.titleSpacing
-			+ options.titleMarginBottom;
+    height += sectionHeight(titleLineCount, titleFont.lineHeight, options.titleSpacing) + options.titleMarginBottom;
   }
   if (combinedBodyLength) {
     // Body lines may include some extra height depending on boxHeight
@@ -256,82 +258,24 @@ function getTooltipSize(tooltip, options) {
   return {width, height};
 }
 
-function determineYAlign(chart, size) {
-  const {y, height} = size;
-
-  if (y < height / 2) {
-    return 'top';
-  } else if (y > (chart.height - height / 2)) {
-    return 'bottom';
-  }
-  return 'center';
-}
-
-function doesNotFitWithAlign(xAlign, chart, options, size) {
-  const {x, width} = size;
-  const caret = options.caretSize + options.caretPadding;
-  if (xAlign === 'left' && x + width + caret > chart.width) {
-    return true;
-  }
-
-  if (xAlign === 'right' && x - width - caret < 0) {
-    return true;
-  }
-}
-
 function determineXAlign(chart, options, size, yAlign) {
   const {x, width} = size;
   const {width: chartWidth, chartArea: {left, right}} = chart;
-  let xAlign = 'center';
+  const xAlign = preferredXAlign(x, width, (left + right) / 2, chartWidth, yAlign);
 
-  if (yAlign === 'center') {
-    xAlign = x <= (left + right) / 2 ? 'left' : 'right';
-  } else if (x <= width / 2) {
-    xAlign = 'left';
-  } else if (x >= chartWidth - width / 2) {
-    xAlign = 'right';
-  }
-
-  if (doesNotFitWithAlign(xAlign, chart, options, size)) {
-    xAlign = 'center';
-  }
-
-  return xAlign;
+  return doesNotFitWithAlign(xAlign, x, width, options.caretSize + options.caretPadding, chartWidth) ? 'center' : xAlign;
 }
 
 /**
  * Helper to get the alignment of a tooltip given the size
  */
 function determineAlignment(chart, options, size) {
-  const yAlign = size.yAlign || options.yAlign || determineYAlign(chart, size);
+  const yAlign = size.yAlign || options.yAlign || determineYAlign(size.y, size.height, chart.height);
 
   return {
     xAlign: size.xAlign || options.xAlign || determineXAlign(chart, options, size, yAlign),
     yAlign
   };
-}
-
-function alignX(size, xAlign) {
-  let {x, width} = size;
-  if (xAlign === 'right') {
-    x -= width;
-  } else if (xAlign === 'center') {
-    x -= (width / 2);
-  }
-  return x;
-}
-
-function alignY(size, yAlign, paddingAndSize) {
-  // eslint-disable-next-line prefer-const
-  let {y, height} = size;
-  if (yAlign === 'top') {
-    y += paddingAndSize;
-  } else if (yAlign === 'bottom') {
-    y -= height + paddingAndSize;
-  } else {
-    y -= (height / 2);
-  }
-  return y;
 }
 
 /**
@@ -343,8 +287,8 @@ function getBackgroundPoint(options, size, alignment, chart) {
   const paddingAndSize = caretSize + caretPadding;
   const {topLeft, topRight, bottomLeft, bottomRight} = toTRBLCorners(cornerRadius);
 
-  let x = alignX(size, xAlign);
-  const y = alignY(size, yAlign, paddingAndSize);
+  let x = alignX(size.x, size.width, xAlign);
+  const y = alignY(size.y, size.height, yAlign, paddingAndSize);
 
   if (yAlign === 'center') {
     if (xAlign === 'left') {
@@ -364,14 +308,10 @@ function getBackgroundPoint(options, size, alignment, chart) {
   };
 }
 
-function getAlignedX(tooltip, align, options) {
+function getTextX(tooltip, align, options) {
   const padding = toPadding(options.padding);
 
-  return align === 'center'
-    ? tooltip.x + tooltip.width / 2
-    : align === 'right'
-      ? tooltip.x + tooltip.width - padding.right
-      : tooltip.x + padding.left;
+  return getAlignedX(tooltip.x, tooltip.width, align, padding.left, padding.right);
 }
 
 /**
@@ -820,7 +760,7 @@ export class Tooltip extends Element {
     if (length) {
       const rtlHelper = getRtlAdapter(options.rtl, this.x, this.width);
 
-      pt.x = getAlignedX(this, options.titleAlign, options);
+      pt.x = getTextX(this, options.titleAlign, options);
 
       ctx.textAlign = rtlHelper.textAlign(options.titleAlign);
       ctx.textBaseline = 'middle';
@@ -850,9 +790,9 @@ export class Tooltip extends Element {
     const labelPointStyle = this.labelPointStyles[i];
     const {boxHeight, boxWidth} = options;
     const bodyFont = toFont(options.bodyFont);
-    const colorX = getAlignedX(this, 'left', options);
+    const colorX = getTextX(this, 'left', options);
     const rtlColorX = rtlHelper.x(colorX);
-    const yOffSet = boxHeight < bodyFont.lineHeight ? (bodyFont.lineHeight - boxHeight) / 2 : 0;
+    const yOffSet = colorBoxOffset(boxHeight, bodyFont.lineHeight);
     const colorY = pt.y + yOffSet;
 
     if (options.usePointStyle) {
@@ -948,7 +888,7 @@ export class Tooltip extends Element {
     ctx.textBaseline = 'middle';
     ctx.font = bodyFont.string;
 
-    pt.x = getAlignedX(this, bodyAlignForCalculation, options);
+    pt.x = getTextX(this, bodyAlignForCalculation, options);
 
     // Before body lines
     ctx.fillStyle = options.bodyColor;
@@ -999,7 +939,7 @@ export class Tooltip extends Element {
     if (length) {
       const rtlHelper = getRtlAdapter(options.rtl, this.x, this.width);
 
-      pt.x = getAlignedX(this, options.footerAlign, options);
+      pt.x = getTextX(this, options.footerAlign, options);
       pt.y += options.footerMarginTop;
 
       ctx.textAlign = rtlHelper.textAlign(options.footerAlign);
@@ -1116,7 +1056,7 @@ export class Tooltip extends Element {
     };
 
     // IE11/Edge does not like very small opacities, so snap to 0
-    opacity = Math.abs(opacity) < 1e-3 ? 0 : opacity;
+    opacity = visibleOpacity(opacity);
 
     const padding = toPadding(options.padding);
 

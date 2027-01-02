@@ -1,41 +1,13 @@
 import defaults, {overrides, descriptors} from './core.defaults.js';
 import registry from './core.registry.js';
 import {_hasOwn, mergeIf, resolveObjectKey, isArray, isFunction, valueOrDefault, isObject, _isRadialScale} from '../helpers/helpers.core.js';
+import {axisFromPosition, getAxisFromDefaultScaleID, getDefaultScaleIDFromAxis, idMatchesAxis} from './core.math.js';
 import {_attachContext, _createResolver, _descriptors} from '../helpers/helpers.config.js';
 
 export function getIndexAxis(type, options) {
   const datasetDefaults = defaults.datasets[type] || {};
   const datasetOptions = (options.datasets || {})[type] || {};
   return datasetOptions.indexAxis || options.indexAxis || datasetDefaults.indexAxis || 'x';
-}
-
-function getAxisFromDefaultScaleID(id, indexAxis) {
-  let axis = id;
-  if (id === '_index_') {
-    axis = indexAxis;
-  } else if (id === '_value_') {
-    axis = indexAxis === 'x' ? 'y' : 'x';
-  }
-  return axis;
-}
-
-function getDefaultScaleIDFromAxis(axis, indexAxis) {
-  return axis === indexAxis ? '_index_' : '_value_';
-}
-
-function idMatchesAxis(id) {
-  if (id === 'x' || id === 'y' || id === 'r') {
-    return id;
-  }
-}
-
-function axisFromPosition(position) {
-  if (position === 'top' || position === 'bottom') {
-    return 'x';
-  }
-  if (position === 'left' || position === 'right') {
-    return 'y';
-  }
 }
 
 /**

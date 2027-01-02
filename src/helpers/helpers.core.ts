@@ -24,6 +24,7 @@ export const uid = (() => {
  * Returns true if `value` is neither null nor undefined, else returns false.
  * @param value - The value to test.
  * @since 2.7.0
+ * @ensures result === (value === null || value === undefined)
  */
 export function isNullOrUndef(value: unknown): value is null | undefined {
   return value === null || value === undefined;
@@ -78,16 +79,25 @@ export function finiteOrDefault(value: unknown, defaultValue: number) {
  * Returns `value` if defined, else returns `defaultValue`.
  * @param value - The value to return if defined.
  * @param defaultValue - The value to return if `value` is undefined.
+ * @ensures implies(value !== undefined, Object.is(result, value))
+ * @ensures implies(value === undefined, Object.is(result, defaultValue))
  */
 export function valueOrDefault<T>(value: T | undefined, defaultValue: T) {
-  return typeof value === 'undefined' ? defaultValue : value;
+  return value === undefined ? defaultValue : value;
 }
 
+/**
+ * @requires typeof value === 'number' && Number.isFinite(value) && Number.isFinite(dimension) && dimension > 0
+ * @ensures zero: implies(value === 0, result === 0)
+ */
 export const toPercentage = (value: number | string, dimension: number) =>
   typeof value === 'string' && value.endsWith('%') ?
     parseFloat(value) / 100
     : +value / dimension;
 
+/**
+ * @ensures same: implies(typeof value === 'number', Object.is(result, value))
+ */
 export const toDimension = (value: number | string, dimension: number) =>
   typeof value === 'string' && value.endsWith('%') ?
     parseFloat(value) / 100 * dimension
@@ -164,17 +174,17 @@ export function each<T, TA>(
  * @param a0 - The array to compare
  * @param a1 - The array to compare
  * @private
+ * @ensures length: implies(result, a0.length === a1.length)
+ * @ensures empty: implies(a0.length === 0 && a1.length === 0, result)
  */
 export function _elementsEqual(a0: ActiveDataPoint[], a1: ActiveDataPoint[]) {
-  let i: number, ilen: number, v0: ActiveDataPoint, v1: ActiveDataPoint;
-
   if (!a0 || !a1 || a0.length !== a1.length) {
     return false;
   }
 
-  for (i = 0, ilen = a0.length; i < ilen; ++i) {
-    v0 = a0[i];
-    v1 = a1[i];
+  for (let i = 0; i < a0.length; ++i) {
+    const v0 = a0[i];
+    const v1 = a1[i];
 
     if (v0.datasetIndex !== v1.datasetIndex || v0.index !== v1.index) {
       return false;
@@ -209,8 +219,11 @@ export function clone<T>(source: T): T {
   return source;
 }
 
+/**
+ * @ensures result === (key !== '__proto__' && key !== 'prototype' && key !== 'constructor')
+ */
 function isValidKey(key: string) {
-  return ['__proto__', 'prototype', 'constructor'].indexOf(key) === -1;
+  return key !== '__proto__' && key !== 'prototype' && key !== 'constructor';
 }
 
 /**
@@ -384,16 +397,26 @@ export function resolveObjectKey(obj: AnyObject, key: string): any {
 
 /**
  * @private
+ * @ensures implies(str === '', result === '')
  */
 export function _capitalize(str: string) {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
 
+/**
+ * @ensures result === (value !== undefined)
+ */
 export const defined = (value: unknown) => typeof value !== 'undefined';
 
+/**
+ * @ensures result === (typeof value === 'function')
+ */
 export const isFunction = (value: unknown): value is (...args: any[]) => any => typeof value === 'function';
 
+/**
+ * @ensures implies(a.size !== b.size, !result)
+ */
 export const setsEqual = <T>(a: Set<T>, b: Set<T>) => {
   if (a.size !== b.size) {
     return false;
@@ -415,6 +438,9 @@ export const setsEqual = <T>(a: Set<T>, b: Set<T>) => {
  * @param e - The event
  * @param events - The events that are listened to
  * @private
+ * @ensures click: implies(e.type === 'click' || e.type === 'contextmenu', result)
+ * @ensures other: implies(e.type !== 'click' && e.type !== 'contextmenu' && e.type !== 'mouseup', !result)
+ * @ensures up: implies(e.type === 'mouseup' && events === undefined, result)
  */
 export function _isClickEvent(e: ChartEvent, events?: string[]) {
   if (e.type === 'mouseup') {
@@ -432,6 +458,8 @@ export function _isClickEvent(e: ChartEvent, events?: string[]) {
  * @param replay - the event is replayed by `update()`
  * @param changed - the event changed the active elements
  * @private
+ * @ensures outside: implies(!inChartArea, !result)
+ * @ensures replay: implies(inChartArea, result === (!replay || changed))
  */
 export function _pointerOwnsActive(inChartArea: boolean, replay: boolean, changed: boolean): boolean {
   return inChartArea && (!replay || changed);

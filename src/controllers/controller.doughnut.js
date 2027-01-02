@@ -2,6 +2,7 @@ import DatasetController from '../core/core.datasetController.js';
 import {isObject, resolveObjectKey, toPercentage, toDimension, valueOrDefault} from '../helpers/helpers.core.js';
 import {formatNumber} from '../helpers/helpers.intl.js';
 import {toRadians, PI, TAU, HALF_PI, _angleBetween, almostEquals} from '../helpers/helpers.math.js';
+import {cutoutRadius, maxOption, maxRadius, ringInnerRadius, ringWeight, valueCircumference} from './controller.math.js';
 
 /**
  * @typedef { import('../core/core.controller.js').default } Chart
@@ -222,7 +223,7 @@ export default class DoughnutController extends DatasetController {
     const meta = this._cachedMeta;
     const arcs = meta.data;
     const spacing = this.getMaxBorderWidth() + this.getMaxOffset(arcs) + this.options.spacing;
-    const maxSize = Math.max((Math.min(chartArea.width, chartArea.height) - spacing) / 2, 0);
+    const maxSize = maxRadius(chartArea.width, chartArea.height, spacing);
     const cutout = Math.min(toPercentage(this.options.cutout, maxSize), 1);
     const chartWeight = this._getRingWeight(this.index);
 
@@ -233,9 +234,8 @@ export default class DoughnutController extends DatasetController {
     const {ratioX, ratioY, offsetX, offsetY} = getRatioAndOffset(rotation, circumference, cutout);
     const maxWidth = (chartArea.width - spacing) / ratioX;
     const maxHeight = (chartArea.height - spacing) / ratioY;
-    const maxRadius = Math.max(Math.min(maxWidth, maxHeight) / 2, 0);
-    const outerRadius = toDimension(this.options.radius, maxRadius);
-    const innerRadius = Math.max(outerRadius * cutout, 0);
+    const outerRadius = toDimension(this.options.radius, maxRadius(maxWidth, maxHeight, 0));
+    const innerRadius = cutoutRadius(outerRadius, cutout);
     const radiusLength = (outerRadius - innerRadius) / this._getVisibleDatasetWeightTotal();
     this.offsetX = offsetX * outerRadius;
     this.offsetY = offsetY * outerRadius;
@@ -243,7 +243,7 @@ export default class DoughnutController extends DatasetController {
     meta.total = this.calculateTotal();
 
     this.outerRadius = outerRadius - radiusLength * this._getRingWeightOffset(this.index);
-    this.innerRadius = Math.max(this.outerRadius - radiusLength * chartWeight, 0);
+    this.innerRadius = ringInnerRadius(this.outerRadius, radiusLength * chartWeight);
 
     this.updateElements(arcs, 0, arcs.length, mode);
   }
@@ -318,11 +318,7 @@ export default class DoughnutController extends DatasetController {
   }
 
   calculateCircumference(value) {
-    const total = this._cachedMeta.total;
-    if (total > 0 && !isNaN(value)) {
-      return TAU * (Math.abs(value) / total);
-    }
-    return 0;
+    return valueCircumference(value, this._cachedMeta.total, TAU);
   }
 
   getLabelAndValue(index) {
@@ -369,7 +365,7 @@ export default class DoughnutController extends DatasetController {
     for (i = 0, ilen = arcs.length; i < ilen; ++i) {
       options = controller.resolveDataElementOptions(i);
       if (options.borderAlign !== 'inner') {
-        max = Math.max(max, options.borderWidth || 0, options.hoverBorderWidth || 0);
+        max = maxOption(max, options.borderWidth, options.hoverBorderWidth);
       }
     }
     return max;
@@ -380,7 +376,7 @@ export default class DoughnutController extends DatasetController {
 
     for (let i = 0, ilen = arcs.length; i < ilen; ++i) {
       const options = this.resolveDataElementOptions(i);
-      max = Math.max(max, options.offset || 0, options.hoverOffset || 0);
+      max = maxOption(max, options.offset, options.hoverOffset);
     }
     return max;
   }
@@ -405,7 +401,7 @@ export default class DoughnutController extends DatasetController {
 	 * @private
 	 */
   _getRingWeight(datasetIndex) {
-    return Math.max(valueOrDefault(this.chart.data.datasets[datasetIndex].weight, 1), 0);
+    return ringWeight(valueOrDefault(this.chart.data.datasets[datasetIndex].weight, 1));
   }
 
   /**

@@ -5,10 +5,13 @@ import {toDegrees, toRadians, _int16Range, _limitValue, HALF_PI} from '../helper
 import {_alignStartEnd, _toLeftRightCenter} from '../helpers/helpers.extras.js';
 import {createContext, toFont, toPadding, _addGrace} from '../helpers/helpers.options.js';
 import {autoSkip} from './core.scale.autoskip.js';
+import {
+  backdropLeft, backdropTop, baseValue, bottomLabelOffset, decimalToPixel, edgePadding, getTicksLimit, horizontalPadding,
+  labelSizeStep, offsetFromEdge, orderRange, pixelToDecimal, reverseAlign, textBlockHeight, tickMarkLength, verticalPadding,
+  xLabelAlignment
+} from './core.math.js';
 
-const reverseAlign = (align) => align === 'left' ? 'right' : align === 'right' ? 'left' : align;
-const offsetFromEdge = (scale, edge, offset) => edge === 'top' || edge === 'left' ? scale[edge] + offset : scale[edge] - offset;
-const getTicksLimit = (ticksLength, maxTicksLimit) => Math.min(maxTicksLimit || ticksLength, ticksLength);
+const isStartEdge = (edge) => edge === 'top' || edge === 'left';
 
 /**
  * @typedef { import('../types/index.js').Chart } Chart
@@ -86,7 +89,7 @@ function garbageCollect(caches, length) {
  * @param {object} options
  */
 function getTickMarkLength(options) {
-  return options.drawTicks ? options.tickLength : 0;
+  return tickMarkLength(options.drawTicks, options.tickLength);
 }
 
 /**
@@ -101,7 +104,7 @@ function getTitleHeight(options, fallback) {
   const padding = toPadding(options.padding);
   const lines = isArray(options.text) ? options.text.length : 1;
 
-  return (lines * font.lineHeight) + padding.height;
+  return textBlockHeight(lines, font.lineHeight, padding.height);
 }
 
 function createScaleContext(parent, scale) {
@@ -142,7 +145,7 @@ function titleArgs(scale, offset, position, align) {
     } else if (position === 'center') {
       titleY = (chartArea.bottom + chartArea.top) / 2 + height - offset;
     } else {
-      titleY = offsetFromEdge(scale, position, offset);
+      titleY = offsetFromEdge(scale[position], isStartEdge(position), offset);
     }
     maxWidth = right - left;
   } else {
@@ -153,7 +156,7 @@ function titleArgs(scale, offset, position, align) {
     } else if (position === 'center') {
       titleX = (chartArea.left + chartArea.right) / 2 - width + offset;
     } else {
-      titleX = offsetFromEdge(scale, position, offset);
+      titleX = offsetFromEdge(scale[position], isStartEdge(position), offset);
     }
     titleY = _alignStartEnd(align, bottom, top);
     rotation = position === 'left' ? -HALF_PI : HALF_PI;
@@ -316,8 +319,7 @@ export default class Scale extends Element {
     }
 
     // Make sure min <= max when only min or max is defined by user and the data is outside that range
-    min = maxDefined && min > max ? max : min;
-    max = minDefined && min > max ? min : max;
+    ({min, max} = orderRange(min, max, minDefined, maxDefined));
 
     return {
       min: finiteOrDefault(min, finiteOrDefault(max, min)),
@@ -695,8 +697,7 @@ export default class Scale extends Element {
     if (this.isHorizontal()) {
       const offsetLeft = this.getPixelForTick(0) - this.left;
       const offsetRight = this.right - this.getPixelForTick(this.ticks.length - 1);
-      let paddingLeft = 0;
-      let paddingRight = 0;
+      let {start: paddingLeft, end: paddingRight} = horizontalPadding(first.width, last.width, align);
 
       // Ensure that our ticks are always inside the canvas. When rotated, ticks are right aligned
       // which means that the right padding is dominated by the font height
@@ -708,29 +709,13 @@ export default class Scale extends Element {
           paddingLeft = sin * first.height;
           paddingRight = cos * last.width;
         }
-      } else if (align === 'start') {
-        paddingRight = last.width;
-      } else if (align === 'end') {
-        paddingLeft = first.width;
-      } else if (align !== 'inner') {
-        paddingLeft = first.width / 2;
-        paddingRight = last.width / 2;
       }
 
       // Adjust padding taking into account changes in offsets
-      this.paddingLeft = Math.max((paddingLeft - offsetLeft + padding) * this.width / (this.width - offsetLeft), 0);
-      this.paddingRight = Math.max((paddingRight - offsetRight + padding) * this.width / (this.width - offsetRight), 0);
+      this.paddingLeft = edgePadding(paddingLeft, offsetLeft, padding, this.width);
+      this.paddingRight = edgePadding(paddingRight, offsetRight, padding, this.width);
     } else {
-      let paddingTop = last.height / 2;
-      let paddingBottom = first.height / 2;
-
-      if (align === 'start') {
-        paddingTop = 0;
-        paddingBottom = first.height;
-      } else if (align === 'end') {
-        paddingTop = last.height;
-        paddingBottom = 0;
-      }
+      const {start: paddingTop, end: paddingBottom} = verticalPadding(first.height, last.height, align);
 
       this.paddingTop = paddingTop + padding;
       this.paddingBottom = paddingBottom + padding;
@@ -824,7 +809,7 @@ export default class Scale extends Element {
     const {ctx, _longestTextCache: caches} = this;
     const widths = [];
     const heights = [];
-    const increment = Math.floor(length / getTicksLimit(length, maxTicksLimit));
+    const increment = labelSizeStep(length, maxTicksLimit);
     let widestLabelSize = 0;
     let highestLabelSize = 0;
     let i, j, jlen, label, tickFont, fontString, cache, lineHeight, width, height, nestedLabel;
@@ -922,11 +907,7 @@ export default class Scale extends Element {
 	 * @return {number}
 	 */
   getPixelForDecimal(decimal) {
-    if (this._reversePixels) {
-      decimal = 1 - decimal;
-    }
-
-    const pixel = this._startPixel + decimal * this._length;
+    const pixel = decimalToPixel(decimal, this._startPixel, this._length, this._reversePixels);
     return _int16Range(this._alignToPixels ? _alignPixel(this.chart, pixel, 0) : pixel);
   }
 
@@ -935,8 +916,7 @@ export default class Scale extends Element {
 	 * @return {number}
 	 */
   getDecimalForPixel(pixel) {
-    const decimal = (pixel - this._startPixel) / this._length;
-    return this._reversePixels ? 1 - decimal : decimal;
+    return pixelToDecimal(pixel, this._startPixel, this._length, this._reversePixels);
   }
 
   /**
@@ -954,9 +934,7 @@ export default class Scale extends Element {
   getBaseValue() {
     const {min, max} = this;
 
-    return min < 0 && max < 0 ? max :
-      min > 0 && max > 0 ? min :
-      0;
+    return baseValue(min, max);
   }
 
   /**
@@ -1247,14 +1225,7 @@ export default class Scale extends Element {
             textOffset = -labelSizes.highest.height + lineHeight / 2;
           }
         } else {
-          // eslint-disable-next-line no-lonely-if
-          if (crossAlign === 'near' || rotation !== 0) {
-            textOffset = lineHeight / 2;
-          } else if (crossAlign === 'center') {
-            textOffset = labelSizes.highest.height / 2 - halfCount * lineHeight;
-          } else {
-            textOffset = labelSizes.highest.height - lineCount * lineHeight;
-          }
+          textOffset = bottomLabelOffset(crossAlign, rotation !== 0, lineHeight, lineCount, labelSizes.highest.height);
         }
         if (mirror) {
           textOffset *= -1;
@@ -1274,34 +1245,9 @@ export default class Scale extends Element {
         const height = labelSizes.heights[i];
         const width = labelSizes.widths[i];
 
-        let top = textOffset - labelPadding.top;
-        let left = 0 - labelPadding.left;
-
-        switch (textBaseline) {
-        case 'middle':
-          top -= height / 2;
-          break;
-        case 'bottom':
-          top -= height;
-          break;
-        default:
-          break;
-        }
-
-        switch (tickTextAlign) {
-        case 'center':
-          left -= width / 2;
-          break;
-        case 'right':
-          left -= width;
-          break;
-        default:
-          break;
-        }
-
         backdrop = {
-          left,
-          top,
+          left: backdropLeft(0 - labelPadding.left, width, tickTextAlign),
+          top: backdropTop(textOffset - labelPadding.top, height, textBaseline),
           width: width + labelPadding.width,
           height: height + labelPadding.height,
 
@@ -1333,21 +1279,7 @@ export default class Scale extends Element {
     const {position, ticks} = this.options;
     const rotation = -toRadians(this.labelRotation);
 
-    if (rotation) {
-      return position === 'top' ? 'left' : 'right';
-    }
-
-    let align = 'center';
-
-    if (ticks.align === 'start') {
-      align = 'left';
-    } else if (ticks.align === 'end') {
-      align = 'right';
-    } else if (ticks.align === 'inner') {
-      align = 'inner';
-    }
-
-    return align;
+    return xLabelAlignment(position, ticks.align, !!rotation);
   }
 
   _getYAxisLabelAlignment(tl) {

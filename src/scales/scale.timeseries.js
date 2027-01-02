@@ -1,4 +1,5 @@
 import TimeScale from './scale.time.js';
+import {interpolateEntry} from './scale.math.js';
 import {_lookupByKey} from '../helpers/helpers.collection.js';
 
 /**
@@ -27,8 +28,7 @@ function interpolate(table, val, reverse) {
     ({time: nextSource, pos: nextTarget} = table[hi]);
   }
 
-  const span = nextSource - prevSource;
-  return span ? prevTarget + (nextTarget - prevTarget) * (val - prevSource) / span : prevTarget;
+  return interpolateEntry(prevSource, nextSource, prevTarget, nextTarget, val);
 }
 
 class TimeSeriesScale extends TimeScale {

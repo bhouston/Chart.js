@@ -2,6 +2,7 @@ import Element from '../core/core.element.js';
 import {_angleBetween, getAngleFromPoint, TAU, HALF_PI, valueOrDefault} from '../helpers/index.js';
 import {PI, _normalizeAngle, _isBetween, _limitValue, distanceBetweenPoints} from '../helpers/helpers.math.js';
 import {_readValueToProps} from '../helpers/helpers.options.js';
+import {drawnInnerRadius, drawnOuterRadius, outerCornerRadius} from './element.math.js';
 import type {ArcOptions, Point} from '../types/index.js';
 
 function clipSelf(ctx: CanvasRenderingContext2D, element: ArcElement, endAngle: number) {
@@ -77,7 +78,7 @@ function parseBorderRadius(arc: ArcElement, innerRadius: number, outerRadius: nu
   // we know that the thickness term will dominate and compute the limits at that point
   const computeOuterLimit = (val) => {
     const outerArcLimit = (outerRadius - Math.min(halfThickness, val)) * angleDelta / 2;
-    return _limitValue(val, 0, Math.min(halfThickness, outerArcLimit));
+    return outerCornerRadius(val, halfThickness, outerArcLimit);
   };
 
   return {
@@ -105,8 +106,8 @@ function pathFullCircle(
   spacing: number,
 ) {
   const {x, y, startAngle: start, pixelMargin, innerRadius: innerR} = element;
-  const outerRadius = Math.max(element.outerRadius + spacing + offset - pixelMargin, 0);
-  const innerRadius = innerR > 0 ? innerR + spacing + offset + pixelMargin : 0;
+  const outerRadius = drawnOuterRadius(element.outerRadius, spacing, offset, pixelMargin);
+  const innerRadius = drawnInnerRadius(innerR, spacing, offset, pixelMargin);
 
   ctx.beginPath();
   ctx.arc(x, y, outerRadius, start, start + TAU);
@@ -152,8 +153,8 @@ function pathArc(
     return;
   }
 
-  const outerRadius = Math.max(element.outerRadius + spacing + offset - pixelMargin, 0);
-  let innerRadius = innerR > 0 ? innerR + spacing + offset + pixelMargin : 0;
+  const outerRadius = drawnOuterRadius(element.outerRadius, spacing, offset, pixelMargin);
+  let innerRadius = drawnInnerRadius(innerR, spacing, offset, pixelMargin);
 
   let outerSpacingOffset = 0;
   let innerSpacingOffset = 0;
